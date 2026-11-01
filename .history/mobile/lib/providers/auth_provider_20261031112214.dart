@@ -1,0 +1,250 @@
+import 'package:flutter/foundation.dart';
+
+import '../data/sample_users.dart';
+import '../models/app_user.dart';
+
+/// Manages simulated authentication and accounts during the current session.
+class AuthProvider extends ChangeNotifier {
+  final List<AppUser> _users = SampleUsers.createWorkingCopy();
+
+  String? _currentUserId;
+  int _nextAccountNumber = 1;
+
+  AppUser? get currentUser {
+    for (final user in _users) {
+      if (user.id == _currentUserId) {
+        return user;
+      }
+    }
+
+    return null;
+  }
+
+  bool get isLoggedIn => currentUser != null;
+
+  /// Accepts local numbers and the equivalent +63 / 63 format.
+  ///
+  /// Example: "+63 912 345 6789" becomes "09123456789".
+  static String normalizeContactNumber(String value) {
+    final cleaned = value.trim().replaceAll(RegExp(r'[\s()-]'), '');
+
+    if (cleaned.startsWith('+63')) {
+      return '0${cleaned.substring(3)}';
+    }
+
+    if (cleaned.startsWith('63') && cleaned.length == 12) {
+      return '0${cleaned.substring(2)}';
+    }
+
+    return cleaned;
+  }
+
+  static bool isValidContactNumber(String value) {
+    final normalized = normalizeContactNumber(value);
+    return RegExp(r'^09\d{9}$').hasMatch(normalized);
+  }
+
+  /// Returns null on success, or an error message on failure.
+  String? login({
+    required String contactNumber,
+    required String password,
+  }) {
+    final normalizedNumber = normalizeContactNumber(contactNumber);
+
+    if (!isValidContactNumber(normalizedNumber)) {
+      return 'Enter a valid mobile number, such as 09123456789.';
+    }
+
+    if (password.isEmpty) {
+      return 'Enter your password.';
+    }
+
+    AppUser? matchingUser;
+
+    for (final user in _users) {
+      if (user.contactNumber == normalizedNumber &&
+          user.password == password) {
+        matchingUser = user;
+        break;
+      }
+    }
+
+    if (matchingUser == null) {
+      return 'Incorrect contact number or password.';
+    }
+
+    _currentUserId = matchingUser.id;
+    notifyListeners();
+    return null;
+  }
+
+  /// Creates an account without automatically logging the user in.
+  ///
+  /// Returns null on success, or an error message on failure.
+  String? register({
+    required UserRole role,
+    required String fullName,
+    required String contactNumber,
+    required String city,
+    required String barangay,
+    required String password,
+    required String confirmPassword,
+  }) {
+    if (isLoggedIn) {
+      return 'Log out before creating another account.';
+    }
+
+    final detailsError = _validateDetails(
+      fullName: fullName,
+      contactNumber: contactNumber,
+      city: city,
+      barangay: barangay,
+    );
+
+    if (detailsError != null) {
+      return detailsError;
+    }
+
+    if (password.trim().isEmpty || password.length < 8) {
+      return 'Use a password with at least 8 characters.';
+    }
+
+    if (password != confirmPassword) {
+      return 'Passwords do not match.';
+    }
+
+    final normalizedNumber = normalizeContactNumber(contactNumber);
+
+    if (_contactNumberExists(normalizedNumber)) {
+      return 'This contact number already has an account.';
+    }
+
+    final user = AppUser(
+      id: 'user_registered_${_nextAccountNumber++}',
+      role: role,
+      fullName: fullName.trim(),
+      contactNumber: normalizedNumber,
+      password: password,
+      city: city.trim(),
+      barangay: barangay.trim(),
+    );
+
+    _users.add(user);
+    notifyListeners();
+    return null;
+  }
+
+  /// Updates the logged-in account while preserving its ID and role.
+  ///
+  /// Returns null on success, or an error message on failure.
+  String? updateProfile({
+    required String fullName,
+    required String contactNumber,
+    required String city,
+    required String barangay,
+    required String email,
+    required String introduction,
+    required String usualPickupLocation,
+    required String businessName,
+    String? photoPath,
+  }) {
+    final user = currentUser;
+
+    if (user == null) {
+      return 'Log in before editing your profile.';
+    }
+
+    final detailsError = _validateDetails(
+      fullName: fullName,
+      contactNumber: contactNumber,
+      city: city,
+      barangay: barangay,
+    );
+
+    if (detailsError != null) {
+      return detailsError;
+    }
+
+    final normalizedNumber = normalizeContactNumber(contactNumber);
+
+    if (_contactNumberExists(
+      normalizedNumber,
+      excludingUserId: user.id,
+    )) {
+      return 'This contact number belongs to another account.';
+    }
+
+    final cleanedEmail = email.trim();
+
+    if (cleanedEmail.isNotEmpty &&
+        !RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$').hasMatch(cleanedEmail)) {
+      return 'Enter a valid email address or leave it empty.';
+    }
+
+    final index = _users.indexWhere((entry) => entry.id == user.id);
+
+    _users[index] = user.copyWith(
+      fullName: fullName.trim(),
+      contactNumber: normalizedNumber,
+      city: city.trim(),
+      barangay: barangay.trim(),
+      email: cleanedEmail,
+      introduction: introduction.trim(),
+      usualPickupLocation: user.isFisherman
+          ? usualPickupLocation.trim()
+          : user.usualPickupLocation,
+      businessName:
+          user.isBuyer ? businessName.trim() : user.businessName,
+      photoPath: photoPath?.trim(),
+    );
+
+    notifyListeners();
+    return null;
+  }
+
+  /// Ends login without removing accounts or other session data.
+  void logout() {
+    if (_currentUserId == null) {
+      return;
+    }
+
+    _currentUserId = null;
+    notifyListeners();
+  }
+
+  bool _contactNumberExists(
+    String normalizedNumber, {
+    String? excludingUserId,
+  }) {
+    return _users.any(
+      (user) =>
+          user.contactNumber == normalizedNumber &&
+          user.id != excludingUserId,
+    );
+  }
+
+  String? _validateDetails({
+    required String fullName,
+    required String contactNumber,
+    required String city,
+    required String barangay,
+  }) {
+    if (fullName.trim().isEmpty) {
+      return 'Enter your full name.';
+    }
+
+    if (!isValidContactNumber(contactNumber)) {
+      return 'Enter a valid mobile number, such as 09123456789.';
+    }
+
+    if (city.trim().isEmpty) {
+      return 'Select your city or municipality.';
+    }
+
+    if (barangay.trim().isEmpty) {
+      return 'Select your barangay.';
+    }
+
+    return null;
+  }
+}
