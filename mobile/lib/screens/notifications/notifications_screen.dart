@@ -66,6 +66,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
       NotificationType.catchQuestion => Icons.chat_bubble_outline,
       NotificationType.commentReply => Icons.reply,
       NotificationType.privateMessage => Icons.mail_outline,
+      NotificationType.newCatch => Icons.set_meal_outlined,
     };
   }
 
@@ -82,6 +83,105 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
     widget.onNotificationSelected(
       notification.copyWith(isRead: true),
     );
+  }
+
+  Future<void> _showSmsPreview(
+    String userId,
+    AppNotification notification,
+  ) async {
+    if (!notification.hasSmsPreview ||
+        context.read<AuthProvider>().currentUser?.id != userId) {
+      return;
+    }
+
+    context.read<NotificationsProvider>().setReadStatus(
+          userId: userId,
+          notificationId: notification.id,
+          isRead: true,
+        );
+
+    final viewCatch = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) {
+        return AlertDialog(
+          title: const Text('SMS Preview — Demo'),
+          content: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'To: ${notification.maskedSmsRecipient}',
+                  style: const TextStyle(
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+                const SizedBox(height: 8),
+                const Text(
+                  'Simulated — no SMS sent.',
+                  style: TextStyle(
+                    color: AppColors.primary,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+                const SizedBox(height: 16),
+                Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.all(16),
+                  decoration: BoxDecoration(
+                    color: AppColors.background,
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(
+                      color: AppColors.border,
+                    ),
+                  ),
+                  child: SelectableText(
+                    notification.simulatedSmsMessage ?? '',
+                    style: const TextStyle(height: 1.5),
+                  ),
+                ),
+                const SizedBox(height: 12),
+                const Text(
+                  'This preview shows the catch details when the alert '
+                  'was created. Open the catch to check its current '
+                  'price and availability. A reservation requires '
+                  'the fisherman’s confirmation.',
+                  style: TextStyle(
+                    color: AppColors.textSecondary,
+                    fontSize: 13,
+                    height: 1.5,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () {
+                Navigator.of(dialogContext).pop(false);
+              },
+              child: const Text('Close'),
+            ),
+            TextButton(
+              onPressed: () {
+                Navigator.of(dialogContext).pop(true);
+              },
+              child: const Text('View catch'),
+            ),
+          ],
+        );
+      },
+    );
+
+    if (!mounted || viewCatch != true) {
+      return;
+    }
+
+    if (context.read<AuthProvider>().currentUser?.id != userId) {
+      return;
+    }
+
+    _openNotification(userId, notification);
   }
 
   void _deleteNotification(
@@ -101,6 +201,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
 
     final messenger = ScaffoldMessenger.of(context);
     messenger.hideCurrentSnackBar();
+
     messenger.showSnackBar(
       SnackBar(
         content: const Text('Notification deleted'),
@@ -229,6 +330,15 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                           height: 1.5,
                         ),
                       ),
+                      if (notification.hasSmsPreview) ...[
+                        const SizedBox(height: 8),
+                        TextButton(
+                          onPressed: () {
+                            _showSmsPreview(userId, notification);
+                          },
+                          child: const Text('SMS preview (Demo)'),
+                        ),
+                      ],
                       const SizedBox(height: 10),
                       Text(
                         '${_timeLabel(notification.createdAt)}'
@@ -353,6 +463,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
             ),
           ),
         );
+
         previousGroup = group;
       }
 
@@ -380,8 +491,8 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                           : 'No notifications yet',
                       message: _clearedAll
                           ? 'You have no notifications to display.'
-                          : 'Order requests, messages, and replies '
-                              'will appear here.',
+                          : 'Local catch alerts, order updates, messages, '
+                              'and replies will appear here.',
                     ),
                   )
                 : ListView(

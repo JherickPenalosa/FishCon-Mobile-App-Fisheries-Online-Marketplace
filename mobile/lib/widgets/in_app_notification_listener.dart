@@ -72,6 +72,10 @@ class _InAppNotificationListenerState
       NotificationType.commentReply =>
         settings.replyAlertsEnabled,
 
+      // Local catch alerts are enabled in this prototype.
+      // The SMS preview is a demo and does not send a real message.
+      NotificationType.newCatch => true,
+
       _ => true,
     };
   }
@@ -268,6 +272,18 @@ class _InAppNotificationListenerState
                           height: 1.5,
                         ),
                       ),
+                      if (notification.isNewCatchAlert &&
+                          notification.hasSmsPreview) ...[
+                        const SizedBox(height: 8),
+                        const Text(
+                          'SMS preview available in Notifications (Demo).',
+                          style: TextStyle(
+                            color: AppColors.primary,
+                            fontSize: 12,
+                            height: 1.4,
+                          ),
+                        ),
+                      ],
                     ],
                   ),
                 ),

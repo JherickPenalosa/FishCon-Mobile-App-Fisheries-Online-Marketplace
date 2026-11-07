@@ -35,6 +35,10 @@ class NotificationsProvider extends ChangeNotifier {
   /// Creates an alert for the account receiving the event.
   ///
   /// Notification history is stored regardless of banner preferences.
+  ///
+  /// Supply both [simulatedSmsMessage] and [smsContactNumber] to attach
+  /// an SMS demo preview. Only a masked contact number is stored.
+  /// This method does not send an SMS or confirm delivery.
   AppNotification addNotification({
     required String recipientId,
     required NotificationType type,
@@ -44,10 +48,27 @@ class NotificationsProvider extends ChangeNotifier {
     required String targetId,
     String? relatedCommentId,
     DateTime? createdAt,
+    String? simulatedSmsMessage,
+    String? smsContactNumber,
   }) {
     if (recipientId.trim().isEmpty || targetId.trim().isEmpty) {
       throw ArgumentError(
         'A recipient ID and related content ID are required.',
+      );
+    }
+
+    final smsMessage = simulatedSmsMessage?.trim();
+    final contactDigits = smsContactNumber?.replaceAll(
+      RegExp(r'\D'),
+      '',
+    );
+
+    final hasSmsMessage = smsMessage != null && smsMessage.isNotEmpty;
+    final hasSmsContact = contactDigits != null && contactDigits.isNotEmpty;
+
+    if (hasSmsMessage != hasSmsContact) {
+      throw ArgumentError(
+        'An SMS demo requires both a message and a contact number.',
       );
     }
 
@@ -61,6 +82,10 @@ class NotificationsProvider extends ChangeNotifier {
       destination: destination,
       targetId: targetId,
       relatedCommentId: relatedCommentId,
+      simulatedSmsMessage: hasSmsMessage ? smsMessage : null,
+      maskedSmsRecipient: contactDigits != null && contactDigits.isNotEmpty
+          ? _maskContactNumber(contactDigits)
+          : null,
     );
 
     _notifications.add(notification);
@@ -167,6 +192,23 @@ class NotificationsProvider extends ChangeNotifier {
     if (_notifications.length != previousLength) {
       notifyListeners();
     }
+  }
+
+  /// Keeps the last four digits visible for normal contact numbers.
+  ///
+  /// Short values are fully masked rather than exposed.
+  String _maskContactNumber(String digits) {
+    if (digits.length <= 4) {
+      return List<String>.filled(digits.length, '*').join();
+    }
+
+    final hiddenPart = List<String>.filled(
+      digits.length - 4,
+      '*',
+    ).join();
+    final visiblePart = digits.substring(digits.length - 4);
+
+    return '$hiddenPart$visiblePart';
   }
 
   int _findIndex({

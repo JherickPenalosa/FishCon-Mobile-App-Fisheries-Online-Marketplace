@@ -1,13 +1,24 @@
 import 'package:flutter/foundation.dart';
 
 import '../data/sample_catches.dart';
+import '../models/app_notification.dart';
 import '../models/app_user.dart';
 import '../models/catch_listing.dart';
+import 'auth_provider.dart';
+import 'notifications_provider.dart';
 
 /// Manages catch listings during the current session.
 ///
 /// Methods return null on success or an error message on failure.
 class CatchesProvider extends ChangeNotifier {
+  CatchesProvider({
+    required this.authProvider,
+    required this.notificationsProvider,
+  });
+
+  final AuthProvider authProvider;
+  final NotificationsProvider notificationsProvider;
+
   final List<CatchListing> _listings =
       SampleCatches.createWorkingCopy();
 
@@ -85,23 +96,24 @@ class CatchesProvider extends ChangeNotifier {
       return error;
     }
 
-    _listings.add(
-      CatchListing(
-        id: 'catch_registered_${_nextListingNumber++}',
-        fishermanId: owner.id,
-        fishName: fishName.trim(),
-        pricePerKg: _roundTwo(pricePerKg),
-        totalQuantityKg: _roundTwo(totalQuantityKg),
-        pickupLocation: pickupLocation.trim(),
-        city: city.trim(),
-        barangay: barangay.trim(),
-        arrivalStatus: arrivalStatus,
-        arrivalAt: arrivalAt,
-        postedAt: DateTime.now(),
-        notes: notes.trim(),
-        photoPaths: photoPaths,
-      ),
+    final listing = CatchListing(
+      id: 'catch_registered_${_nextListingNumber++}',
+      fishermanId: owner.id,
+      fishName: fishName.trim(),
+      pricePerKg: _roundTwo(pricePerKg),
+      totalQuantityKg: _roundTwo(totalQuantityKg),
+      pickupLocation: pickupLocation.trim(),
+      city: city.trim(),
+      barangay: barangay.trim(),
+      arrivalStatus: arrivalStatus,
+      arrivalAt: arrivalAt,
+      postedAt: DateTime.now(),
+      notes: notes.trim(),
+      photoPaths: photoPaths,
     );
+
+    _listings.add(listing);
+    _notifyLocalBuyers(owner: owner, listing: listing);
 
     notifyListeners();
     return null;
@@ -325,6 +337,68 @@ class CatchesProvider extends ChangeNotifier {
 
     notifyListeners();
     return null;
+  }
+
+  /// Generates one alert per matching buyer when a new catch is published.
+  ///
+  /// Sample loading, edits, availability changes, and stock operations do not
+  /// call this method. SMS content is a demo snapshot, not a sent message.
+  void _notifyLocalBuyers({
+    required AppUser owner,
+    required CatchListing listing,
+  }) {
+    if (listing.isUnavailable || listing.availableQuantityKg <= 0) {
+      return;
+    }
+
+    final buyers = authProvider.buyersInLocation(
+      city: listing.city,
+      barangay: listing.barangay,
+    );
+
+    final price = listing.pricePerKg.toStringAsFixed(2);
+    final quantity = listing.availableQuantityKg.toStringAsFixed(2);
+    final arrival = _arrivalSummary(listing);
+
+    final smsMessage = 'FishCon: ${owner.fullName} posted '
+        '${listing.fishName}, PHP $price/kg, $quantity kg available. '
+        '$arrival. Pickup: ${listing.pickupLocation}, '
+        '${listing.barangay}, ${listing.city}. '
+        'Open FishCon to request a reservation.';
+
+    for (final buyer in buyers) {
+      final hasValidContact = AuthProvider.isValidContactNumber(
+        buyer.contactNumber,
+      );
+
+      notificationsProvider.addNotification(
+        recipientId: buyer.id,
+        type: NotificationType.newCatch,
+        title: 'New catch in your barangay',
+        message: '${owner.fullName} posted ${listing.fishName} '
+            'at ₱$price/kg. $quantity kg available. $arrival. '
+            'Tap to view details and request a reservation.',
+        destination: NotificationDestination.catchListing,
+        targetId: listing.id,
+        createdAt: listing.postedAt,
+        simulatedSmsMessage: hasValidContact ? smsMessage : null,
+        smsContactNumber: hasValidContact ? buyer.contactNumber : null,
+      );
+    }
+  }
+
+  String _arrivalSummary(CatchListing listing) {
+    if (listing.arrivalStatus == CatchArrivalStatus.arrived) {
+      return 'Catch has arrived';
+    }
+
+    final arrival = listing.arrivalAt.toLocal();
+    final day = arrival.day.toString().padLeft(2, '0');
+    final month = arrival.month.toString().padLeft(2, '0');
+    final hour = arrival.hour.toString().padLeft(2, '0');
+    final minute = arrival.minute.toString().padLeft(2, '0');
+
+    return 'Expected: $day/$month/${arrival.year} at $hour:$minute';
   }
 
   String? _validateListing({

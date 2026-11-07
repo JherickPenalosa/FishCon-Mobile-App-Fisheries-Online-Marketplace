@@ -46,7 +46,11 @@ void main() {
           create: (_) => NotificationsProvider(),
         ),
         ChangeNotifierProvider(
-          create: (_) => CatchesProvider(),
+          create: (context) => CatchesProvider(
+            authProvider: context.read<AuthProvider>(),
+            notificationsProvider:
+                context.read<NotificationsProvider>(),
+          ),
         ),
         ChangeNotifierProvider(
           create: (_) => BuyerRequestsProvider(),

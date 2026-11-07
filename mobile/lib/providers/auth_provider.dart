@@ -22,6 +22,35 @@ class AuthProvider extends ChangeNotifier {
 
   bool get isLoggedIn => currentUser != null;
 
+  /// Finds buyers whose profile location matches a catch's pickup location.
+  ///
+  /// Includes sample accounts and accounts registered during this session,
+  /// whether or not they are currently logged in.
+  ///
+  /// Both city and barangay must match. Capitalization and extra whitespace
+  /// are ignored, but different spellings are not treated as equivalent.
+  /// The returned list cannot be modified directly.
+  List<AppUser> buyersInLocation({
+    required String city,
+    required String barangay,
+  }) {
+    final normalizedCity = _normalizeLocation(city);
+    final normalizedBarangay = _normalizeLocation(barangay);
+
+    if (normalizedCity.isEmpty || normalizedBarangay.isEmpty) {
+      return const <AppUser>[];
+    }
+
+    return List<AppUser>.unmodifiable(
+      _users.where(
+        (user) =>
+            user.isBuyer &&
+            _normalizeLocation(user.city) == normalizedCity &&
+            _normalizeLocation(user.barangay) == normalizedBarangay,
+      ),
+    );
+  }
+
   /// Finds the latest account information for a listing, comment, or order.
   ///
   /// Returns null when the account does not exist.
@@ -200,7 +229,7 @@ class AuthProvider extends ChangeNotifier {
     final cleanedEmail = email.trim();
 
     if (cleanedEmail.isNotEmpty &&
-        !RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$').hasMatch(cleanedEmail)) {
+        !RegExp(r'^[^@\s]+@[^@\s]+\\.[^@\s]+$').hasMatch(cleanedEmail)) {
       return 'Enter a valid email address or leave it empty.';
     }
 
@@ -236,6 +265,10 @@ class AuthProvider extends ChangeNotifier {
 
     _currentUserId = null;
     notifyListeners();
+  }
+
+  static String _normalizeLocation(String value) {
+    return value.trim().toLowerCase().replaceAll(RegExp(r'\s+'), ' ');
   }
 
   bool _contactNumberExists(
