@@ -22,6 +22,8 @@ class LandingScreen extends StatefulWidget {
 
   /// Owned by the app so registered accounts survive rebuilding this screen.
   final AuthProvider authProvider;
+
+  /// Optional replacement for the first carousel photo.
   final String? heroImagePath;
 
   /// Can later open the appropriate workspace for the logged-in role.
@@ -35,6 +37,7 @@ class LandingScreen extends StatefulWidget {
 class _LandingScreenState extends State<LandingScreen> {
   final _scrollController = ScrollController();
   final _viewportKey = GlobalKey();
+  final _heroKey = GlobalKey();
   final _aboutKey = GlobalKey();
   final _featuresKey = GlobalKey();
   final _howItWorksKey = GlobalKey();
@@ -42,6 +45,20 @@ class _LandingScreenState extends State<LandingScreen> {
   LandingSection _selectedSection = LandingSection.home;
   bool _authDialogOpen = false;
   bool _sectionCheckScheduled = false;
+  bool _heroVisible = true;
+
+  List<String> get _heroImagePaths {
+    final firstImage = widget.heroImagePath?.trim();
+    return [
+      firstImage == null || firstImage.isEmpty
+          ? 'assets/images/landing/fishcon_hero.png'
+          : firstImage,
+      'assets/images/landing/fishcon_hero_2.png',
+      'assets/images/landing/fishcon_hero_3.png',
+      'assets/images/landing/fishcon_hero_4.png',
+      'assets/images/landing/fishcon_hero_5.png',
+    ];
+  }
 
   @override
   void initState() {
@@ -81,7 +98,30 @@ class _LandingScreenState extends State<LandingScreen> {
     });
   }
 
+  /// Pause autoplay only when the hero is fully outside the scroll viewport.
+  void _updateHeroVisibility() {
+    final heroBox = _heroKey.currentContext?.findRenderObject();
+    final viewportBox = _viewportKey.currentContext?.findRenderObject();
+
+    if (heroBox is! RenderBox ||
+        viewportBox is! RenderBox ||
+        !heroBox.hasSize ||
+        !viewportBox.hasSize) {
+      return;
+    }
+
+    final heroTop =
+        heroBox.localToGlobal(Offset.zero, ancestor: viewportBox).dy;
+    final heroBottom = heroTop + heroBox.size.height;
+    final visible = heroTop < viewportBox.size.height && heroBottom > 0;
+
+    if (_heroVisible != visible) {
+      setState(() => _heroVisible = visible);
+    }
+  }
+
   void _updateSelectedSection() {
+    _updateHeroVisibility();
     if (!_scrollController.hasClients) return;
     final position = _scrollController.position;
     if (position.maxScrollExtent <= 0) return;
@@ -169,8 +209,8 @@ class _LandingScreenState extends State<LandingScreen> {
       _goToSection(_howItWorksKey, LandingSection.howItWorks);
 
   Future<void> _openAuth(AuthDialogMode mode) async {
-    if (_authDialogOpen) return;
-    _authDialogOpen = true;
+    if (!mounted || _authDialogOpen) return;
+    setState(() => _authDialogOpen = true);
 
     try {
       var user = widget.authProvider.currentUser;
@@ -195,7 +235,9 @@ class _LandingScreenState extends State<LandingScreen> {
         await _showAccountConfirmation(user);
       }
     } finally {
-      _authDialogOpen = false;
+      if (mounted) {
+        setState(() => _authDialogOpen = false);
+      }
     }
   }
 
@@ -259,11 +301,16 @@ class _LandingScreenState extends State<LandingScreen> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        LandingHero(
-                          backgroundImagePath: widget.heroImagePath,
-                          onGetStartedPressed: () =>
-                              _openAuth(AuthDialogMode.register),
-                          onDiscoverPressed: _goAbout,
+                        SizedBox(
+                          key: _heroKey,
+                          width: double.infinity,
+                          child: LandingHero(
+                            backgroundImagePaths: _heroImagePaths,
+                            autoplayEnabled: _heroVisible && !_authDialogOpen,
+                            onGetStartedPressed: () =>
+                                _openAuth(AuthDialogMode.register),
+                            onDiscoverPressed: _goAbout,
+                          ),
                         ),
                         SizedBox(
                           key: _aboutKey,
