@@ -1,28 +1,297 @@
+import 'dart:async';
+
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import '../constants/app_colors.dart';
 
-/// The introductory Home section of FishCon's public landing page.
-///
-/// Text and buttons remain separate from the background photograph.
-class LandingHero extends StatelessWidget {
+/// Home introduction with a sliding photographic background.
+class LandingHero extends StatefulWidget {
   const LandingHero({
     super.key,
     required this.onGetStartedPressed,
     this.onDiscoverPressed,
     this.backgroundImagePath,
+    this.backgroundImagePaths = const [],
+    this.autoplayEnabled = true,
   });
 
   final VoidCallback onGetStartedPressed;
-
-  /// The secondary button appears when an introduction section is available.
   final VoidCallback? onDiscoverPressed;
 
-  /// An asset path registered in pubspec.yaml.
-  ///
-  /// Leave null until the hero photograph is ready.
-  /// A navy background is used when no image is provided or loading fails.
+  /// Keeps existing single-image callers working.
   final String? backgroundImagePath;
+
+  /// Ordered asset paths. When nonempty, these replace the single image.
+  final List<String> backgroundImagePaths;
+
+  /// The parent can pause playback when this section is offscreen.
+  final bool autoplayEnabled;
+
+  @override
+  State<LandingHero> createState() => _LandingHeroState();
+}
+
+class _LandingHeroState extends State<LandingHero>
+    with SingleTickerProviderStateMixin, WidgetsBindingObserver {
+  static const _cycleDuration = Duration(seconds: 8);
+  static const _slideDuration = Duration(milliseconds: 700);
+
+  late final AnimationController _controller;
+  late List<String> _paths;
+  Timer? _timer;
+  int _currentIndex = 0;
+  int? _incomingIndex;
+  bool _paused = false;
+  bool _reduceMotion = false;
+  bool _routeIsCurrent = true;
+  bool _tickerEnabled = true;
+  bool _appActive = true;
+
+  List<String> _imagePaths() {
+    final paths = widget.backgroundImagePaths
+        .map((path) => path.trim())
+        .where((path) => path.isNotEmpty)
+        .toList();
+    if (paths.isNotEmpty) return List<String>.unmodifiable(paths);
+
+    final single = widget.backgroundImagePath?.trim();
+    return single == null || single.isEmpty ? const [] : [single];
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    _paths = _imagePaths();
+    _controller = AnimationController(
+      vsync: this,
+      duration: _slideDuration,
+    )..addStatusListener(_onAnimationStatus);
+    final lifecycle = WidgetsBinding.instance.lifecycleState;
+    _appActive = lifecycle == null || lifecycle == AppLifecycleState.resumed;
+    WidgetsBinding.instance.addObserver(this);
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _reduceMotion = MediaQuery.disableAnimationsOf(context);
+    _routeIsCurrent = ModalRoute.isCurrentOf(context) ?? true;
+    _tickerEnabled = TickerMode.valuesOf(context).enabled;
+
+    if (_reduceMotion && _incomingIndex != null) {
+      _controller.stop();
+      _currentIndex = _incomingIndex!;
+      _incomingIndex = null;
+      _controller.reset();
+    }
+
+    _precacheNext();
+    _syncTimer();
+  }
+
+  @override
+  void didUpdateWidget(covariant LandingHero oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    final updated = _imagePaths();
+    if (!listEquals(updated, _paths)) {
+      _timer?.cancel();
+      _timer = null;
+      _controller.stop();
+      _incomingIndex = null;
+      _controller.reset();
+      _paths = updated;
+      _currentIndex = 0;
+      _precacheNext();
+    }
+    _syncTimer();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    _appActive = state == AppLifecycleState.resumed;
+    _syncTimer();
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    _timer?.cancel();
+    _controller.removeStatusListener(_onAnimationStatus);
+    _controller.dispose();
+    super.dispose();
+  }
+
+  bool get _canAutoplay =>
+      widget.autoplayEnabled &&
+      _paths.length > 1 &&
+      !_paused &&
+      !_reduceMotion &&
+      _routeIsCurrent &&
+      _tickerEnabled &&
+      _appActive &&
+      _incomingIndex == null;
+
+  void _syncTimer({Duration delay = _cycleDuration}) {
+    if (!_canAutoplay) {
+      _timer?.cancel();
+      _timer = null;
+      return;
+    }
+    if (_timer?.isActive ?? false) return;
+    _timer = Timer(delay, () {
+      _timer = null;
+      if (mounted && _canAutoplay) {
+        _showSlide((_currentIndex + 1) % _paths.length);
+      }
+    });
+  }
+
+  void _precacheNext() {
+    if (_paths.length < 2) return;
+    final path = _paths[(_currentIndex + 1) % _paths.length];
+    unawaited(precacheImage(
+      AssetImage(path),
+      context,
+      onError: (error, stackTrace) {},
+    ));
+  }
+
+  void _showSlide(int index) {
+    if (_incomingIndex != null || index == _currentIndex) return;
+    _timer?.cancel();
+    _timer = null;
+
+    if (_reduceMotion) {
+      setState(() => _currentIndex = index);
+      _precacheNext();
+      return;
+    }
+
+    setState(() => _incomingIndex = index);
+    _controller.forward(from: 0);
+  }
+
+  void _onAnimationStatus(AnimationStatus status) {
+    if (status != AnimationStatus.completed || !mounted) return;
+    final incoming = _incomingIndex;
+    if (incoming == null) return;
+    setState(() {
+      _currentIndex = incoming;
+      _incomingIndex = null;
+    });
+    _controller.reset();
+    _precacheNext();
+    // Include the transition in the eight-second cycle.
+    _syncTimer(delay: _cycleDuration - _slideDuration);
+  }
+
+  void _togglePaused() {
+    setState(() => _paused = !_paused);
+    _syncTimer();
+  }
+
+  Widget _photo(String path, {required bool isDesktop}) {
+    final image = Image.asset(
+      path,
+      fit: isDesktop ? BoxFit.contain : BoxFit.cover,
+      alignment: Alignment.centerRight,
+      excludeFromSemantics: true,
+      errorBuilder: (context, error, stackTrace) => const SizedBox.expand(),
+    );
+
+    if (!isDesktop) return SizedBox.expand(child: image);
+
+    // Preserve the full landscape photo and blend its left edge into navy.
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        Positioned(
+          top: 0,
+          right: 0,
+          bottom: 0,
+          child: AspectRatio(
+            aspectRatio: 16 / 9,
+            child: ShaderMask(
+              blendMode: BlendMode.dstIn,
+              shaderCallback: (bounds) => const LinearGradient(
+                colors: [Colors.transparent, Colors.white, Colors.white],
+                stops: [0, 0.28, 1],
+              ).createShader(bounds),
+              child: image,
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _photos({required bool isDesktop}) {
+    if (_paths.isEmpty) return const SizedBox.expand();
+    final current = _photo(_paths[_currentIndex], isDesktop: isDesktop);
+    final incomingIndex = _incomingIndex;
+    if (incomingIndex == null) return current;
+    final incoming = _photo(_paths[incomingIndex], isDesktop: isDesktop);
+
+    return AnimatedBuilder(
+      animation: _controller,
+      builder: (context, child) {
+        final progress = Curves.easeInOutCubic.transform(_controller.value);
+        return Stack(
+          fit: StackFit.expand,
+          children: [
+            FractionalTranslation(
+              translation: Offset(-progress, 0),
+              child: current,
+            ),
+            FractionalTranslation(
+              translation: Offset(1 - progress, 0),
+              child: incoming,
+            ),
+          ],
+        );
+      },
+    );
+  }
+
+  Widget _controls() {
+    final selected = _incomingIndex ?? _currentIndex;
+    return Wrap(
+      spacing: 2,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      children: [
+        for (var index = 0; index < _paths.length; index++)
+          Semantics(
+            selected: index == selected,
+            child: IconButton(
+              tooltip: 'Show photo ${index + 1} of ${_paths.length}',
+              onPressed: () => _showSlide(index),
+              constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
+              icon: Container(
+                width: index == selected ? 24 : 8,
+                height: 8,
+                decoration: BoxDecoration(
+                  color: index == selected
+                      ? AppColors.primary
+                      : AppColors.textSecondary,
+                  borderRadius: BorderRadius.circular(4),
+                ),
+              ),
+            ),
+          ),
+        if (!_reduceMotion)
+          IconButton(
+            tooltip: _paused ? 'Play slideshow' : 'Pause slideshow',
+            onPressed: _togglePaused,
+            color: AppColors.textPrimary,
+            icon: Icon(
+              _paused ? Icons.play_arrow_rounded : Icons.pause_rounded,
+              size: 22,
+            ),
+          ),
+      ],
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -35,16 +304,10 @@ class LandingHero extends StatelessWidget {
             : width >= 600
                 ? 32.0
                 : 20.0;
-
         final minimumHeight = (MediaQuery.sizeOf(context).height - 80)
             .clamp(560.0, 820.0)
             .toDouble();
-
-        final headlineSize = (width * 0.055)
-            .clamp(36.0, 68.0)
-            .toDouble();
-
-        final imagePath = backgroundImagePath;
+        final headlineSize = (width * 0.055).clamp(36.0, 68.0).toDouble();
 
         return ClipRect(
           child: SizedBox(
@@ -54,34 +317,13 @@ class LandingHero extends StatelessWidget {
                 const Positioned.fill(
                   child: ColoredBox(color: AppColors.headerEnd),
                 ),
-                if (imagePath != null && imagePath.trim().isNotEmpty)
-                  if (isDesktop)
-                    Positioned(
-                      top: 0,
-                      right: 0,
-                      bottom: 0,
-                      child: AspectRatio(
-                        aspectRatio: 16 / 9,
-                        child: ShaderMask(
-                          blendMode: BlendMode.dstIn,
-                          shaderCallback: (bounds) {
-                            return const LinearGradient(
-                              colors: [
-                                Colors.transparent,
-                                Colors.white,
-                                Colors.white,
-                              ],
-                              stops: [0, 0.28, 1],
-                            ).createShader(bounds);
-                          },
-                          child: _photo(imagePath, fit: BoxFit.contain),
-                        ),
-                      ),
-                    )
-                  else
-                    Positioned.fill(
-                      child: _photo(imagePath, fit: BoxFit.cover),
+                Positioned.fill(
+                  child: IgnorePointer(
+                    child: RepaintBoundary(
+                      child: _photos(isDesktop: isDesktop),
                     ),
+                  ),
+                ),
                 Positioned.fill(
                   child: IgnorePointer(
                     child: DecoratedBox(
@@ -107,9 +349,7 @@ class LandingHero extends StatelessWidget {
                   ),
                 ),
                 ConstrainedBox(
-                  constraints: BoxConstraints(
-                    minHeight: minimumHeight,
-                  ),
+                  constraints: BoxConstraints(minHeight: minimumHeight),
                   child: Padding(
                     padding: EdgeInsets.symmetric(
                       horizontal: horizontalPadding,
@@ -118,9 +358,7 @@ class LandingHero extends StatelessWidget {
                     child: Center(
                       heightFactor: 1,
                       child: ConstrainedBox(
-                        constraints: const BoxConstraints(
-                          maxWidth: 1280,
-                        ),
+                        constraints: const BoxConstraints(maxWidth: 1280),
                         child: Align(
                           alignment: Alignment.centerLeft,
                           child: ConstrainedBox(
@@ -141,20 +379,6 @@ class LandingHero extends StatelessWidget {
             ),
           ),
         );
-      },
-    );
-  }
-
-  /// The desktop frame follows the landscape asset's 16:9 proportions.
-  /// Contain preserves the photograph; the mask blends its left edge into navy.
-  Widget _photo(String path, {required BoxFit fit}) {
-    return Image.asset(
-      path,
-      fit: fit,
-      alignment: Alignment.centerRight,
-      excludeFromSemantics: true,
-      errorBuilder: (context, error, stackTrace) {
-        return const SizedBox.expand();
       },
     );
   }
@@ -227,12 +451,12 @@ class LandingHero extends StatelessWidget {
           crossAxisAlignment: WrapCrossAlignment.center,
           children: [
             FilledButton(
-              onPressed: onGetStartedPressed,
+              onPressed: widget.onGetStartedPressed,
               child: const Text('Get Started'),
             ),
-            if (onDiscoverPressed != null)
+            if (widget.onDiscoverPressed != null)
               OutlinedButton(
-                onPressed: onDiscoverPressed,
+                onPressed: widget.onDiscoverPressed,
                 style: OutlinedButton.styleFrom(
                   foregroundColor: AppColors.textPrimary,
                   side: const BorderSide(
@@ -253,6 +477,10 @@ class LandingHero extends StatelessWidget {
             _AudienceLabel('Built for community'),
           ],
         ),
+        if (_paths.length > 1) ...[
+          const SizedBox(height: 24),
+          _controls(),
+        ],
       ],
     );
   }
