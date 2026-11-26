@@ -1,0 +1,268 @@
+import 'package:flutter/foundation.dart';
+
+import '../models/app_user.dart';
+
+/// Simulates authentication for the frontend prototype.
+///
+/// Accounts and passwords are held in memory only. Logging out keeps the
+/// accounts; refreshing the browser or restarting the app clears them.
+class AuthProvider extends ChangeNotifier {
+  final List<AppUser> _users = [];
+
+  String? _currentUserId;
+  int _nextAccountNumber = 1;
+
+  AppUser? get currentUser {
+    final userId = _currentUserId;
+    return userId == null ? null : userById(userId);
+  }
+
+  bool get isLoggedIn => currentUser != null;
+
+  AppUser? userById(String userId) {
+    for (final user in _users) {
+      if (user.id == userId) {
+        return user;
+      }
+    }
+
+    return null;
+  }
+
+  /// Converts common Philippine mobile formats to the local 09 format.
+  ///
+  /// Examples: "+63 912 345 6789" and "639123456789" become "09123456789".
+  static String normalizeContactNumber(String value) {
+    final cleaned = value.trim().replaceAll(RegExp(r'[\s().-]'), '');
+
+    if (cleaned.startsWith('+63')) {
+      return '0${cleaned.substring(3)}';
+    }
+
+    if (cleaned.startsWith('63') && cleaned.length == 12) {
+      return '0${cleaned.substring(2)}';
+    }
+
+    return cleaned;
+  }
+
+  static bool isValidContactNumber(String value) {
+    return RegExp(r'^09\d{9}$').hasMatch(
+      normalizeContactNumber(value),
+    );
+  }
+
+  static String normalizeEmail(String value) {
+    return value.trim().toLowerCase();
+  }
+
+  static bool isValidEmail(String value) {
+    return RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$').hasMatch(
+      normalizeEmail(value),
+    );
+  }
+
+  /// Returns null when valid. An empty email is allowed.
+  static String? validateEmail(String value) {
+    if (value.trim().isEmpty) {
+      return null;
+    }
+
+    return isValidEmail(value)
+        ? null
+        : 'Enter a valid email address or leave it empty.';
+  }
+
+  static String? validateContactNumber(String value) {
+    return isValidContactNumber(value)
+        ? null
+        : 'Enter a valid mobile number, such as 09123456789.';
+  }
+
+  static String? validatePassword(String value) {
+    if (value.trim().isEmpty || value.length < 8) {
+      return 'Use a password with at least 8 characters.';
+    }
+
+    return null;
+  }
+
+  static String? validateBirthDate(DateTime? value) {
+    if (value == null) {
+      return 'Select your birthdate.';
+    }
+
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    final birthDate = DateTime(value.year, value.month, value.day);
+
+    if (birthDate.isAfter(today)) {
+      return 'Birthdate cannot be in the future.';
+    }
+
+    return null;
+  }
+
+  /// Creates an account without automatically logging the user in.
+  ///
+  /// Returns null on success, or an error message on failure.
+  String? register({
+    required UserRole role,
+    required String firstName,
+    required String lastName,
+    required DateTime birthDate,
+    required String city,
+    required String barangay,
+    required String contactNumber,
+    required String password,
+    required String confirmPassword,
+    String middleName = '',
+    String suffix = '',
+    String addressLine = '',
+    String email = '',
+  }) {
+    if (isLoggedIn) {
+      return 'Log out before creating another account.';
+    }
+
+    if (firstName.trim().isEmpty) {
+      return 'Enter your first name.';
+    }
+
+    if (lastName.trim().isEmpty) {
+      return 'Enter your last name.';
+    }
+
+    final birthDateError = validateBirthDate(birthDate);
+    if (birthDateError != null) {
+      return birthDateError;
+    }
+
+    if (city.trim().isEmpty) {
+      return 'Enter your city or municipality.';
+    }
+
+    if (barangay.trim().isEmpty) {
+      return 'Enter your barangay.';
+    }
+
+    final contactError = validateContactNumber(contactNumber);
+    if (contactError != null) {
+      return contactError;
+    }
+
+    final emailError = validateEmail(email);
+    if (emailError != null) {
+      return emailError;
+    }
+
+    final passwordError = validatePassword(password);
+    if (passwordError != null) {
+      return passwordError;
+    }
+
+    if (password != confirmPassword) {
+      return 'Passwords do not match.';
+    }
+
+    final normalizedContact = normalizeContactNumber(contactNumber);
+    final normalizedEmail = normalizeEmail(email);
+
+    if (_users.any((user) => user.contactNumber == normalizedContact)) {
+      return 'This contact number already has an account.';
+    }
+
+    if (normalizedEmail.isNotEmpty &&
+        _users.any(
+          (user) =>
+              user.hasEmail &&
+              normalizeEmail(user.email) == normalizedEmail,
+        )) {
+      return 'This email address already has an account.';
+    }
+
+    final account = AppUser(
+      id: 'web_user_${_nextAccountNumber++}',
+      role: role,
+      firstName: firstName.trim(),
+      middleName: middleName.trim(),
+      lastName: lastName.trim(),
+      suffix: suffix.trim(),
+      birthDate: DateTime(
+        birthDate.year,
+        birthDate.month,
+        birthDate.day,
+      ),
+      city: city.trim(),
+      barangay: barangay.trim(),
+      addressLine: addressLine.trim(),
+      contactNumber: normalizedContact,
+      email: normalizedEmail,
+      password: password,
+    );
+
+    _users.add(account);
+    notifyListeners();
+    return null;
+  }
+
+  /// Accepts either the registered email or contact number.
+  ///
+  /// Passwords are compared exactly, without trimming or changing their case.
+  /// Returns null on success, or an error message on failure.
+  String? login({
+    required String identifier,
+    required String password,
+  }) {
+    if (isLoggedIn) {
+      return 'You are already logged in.';
+    }
+
+    final cleanedIdentifier = identifier.trim();
+
+    if (cleanedIdentifier.isEmpty) {
+      return 'Enter your email address or contact number.';
+    }
+
+    final usesEmail = cleanedIdentifier.contains('@');
+
+    if (usesEmail
+        ? !isValidEmail(cleanedIdentifier)
+        : !isValidContactNumber(cleanedIdentifier)) {
+      return 'Enter a valid email address or mobile number.';
+    }
+
+    if (password.isEmpty) {
+      return 'Enter your password.';
+    }
+
+    final normalizedIdentifier = usesEmail
+        ? normalizeEmail(cleanedIdentifier)
+        : normalizeContactNumber(cleanedIdentifier);
+
+    for (final user in _users) {
+      final identifierMatches = usesEmail
+          ? user.hasEmail &&
+              normalizeEmail(user.email) == normalizedIdentifier
+          : user.contactNumber == normalizedIdentifier;
+
+      if (identifierMatches && user.password == password) {
+        _currentUserId = user.id;
+        notifyListeners();
+        return null;
+      }
+    }
+
+    return 'Incorrect email, contact number, or password.';
+  }
+
+  /// Ends the login session without removing registered accounts.
+  void logout() {
+    if (_currentUserId == null) {
+      return;
+    }
+
+    _currentUserId = null;
+    notifyListeners();
+  }
+}
