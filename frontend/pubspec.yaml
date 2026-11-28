@@ -34,6 +34,7 @@ dependencies:
   # The following adds the Cupertino Icons font to your application.
   # Use with the CupertinoIcons class for iOS style icons.
   cupertino_icons: ^1.0.8
+  image_picker: ^1.2.4
 
 dev_dependencies:
   flutter_test:
@@ -70,6 +71,22 @@ flutter:
     - assets/images/landing/fishcon_hero_5.png
 
     - assets/images/landing/fishcon_about.png
+
+    - assets/images/catches/bangus_1.jpg
+    - assets/images/catches/bangus_2.jpg
+    - assets/images/catches/bangus_3.jpg
+
+    - assets/images/catches/galunggong_1.jpg
+    - assets/images/catches/galunggong_2.jpg
+    - assets/images/catches/galunggong_3.jpg
+
+    - assets/images/catches/tilapia_1.jpg
+    - assets/images/catches/tilapia_2.jpg
+    - assets/images/catches/tilapia_3.jpg
+
+    - assets/images/catches/tulingan_1.jpg
+    - assets/images/catches/tulingan_2.jpg
+    - assets/images/catches/tulingan_3.jpg
   # An image asset can refer to one or more resolution-specific "variants", see
   # https://flutter.dev/to/resolution-aware-images
 
