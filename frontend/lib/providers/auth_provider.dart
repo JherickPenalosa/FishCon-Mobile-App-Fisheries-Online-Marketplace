@@ -1,13 +1,15 @@
 import 'package:flutter/foundation.dart';
 
+import '../data/sample_users.dart';
 import '../models/app_user.dart';
 
 /// Simulates authentication for the frontend prototype.
 ///
-/// Accounts and passwords are held in memory only. Logging out keeps the
-/// accounts; refreshing the browser or restarting the app clears them.
+/// Starts with the sample fisherman and buyer accounts. Accounts and passwords
+/// are held in memory only. Logging out keeps all accounts; a browser refresh
+/// or app restart removes newly registered accounts and reloads the samples.
 class AuthProvider extends ChangeNotifier {
-  final List<AppUser> _users = [];
+  final List<AppUser> _users = SampleUsers.createWorkingCopy();
 
   String? _currentUserId;
   int _nextAccountNumber = 1;
