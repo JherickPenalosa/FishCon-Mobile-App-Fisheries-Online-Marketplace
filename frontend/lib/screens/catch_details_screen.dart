@@ -7,8 +7,8 @@ import '../providers/catches_provider.dart';
 
 /// Catch details displayed inside the authenticated workspace.
 ///
-/// Optional actions appear only when the parent supplies their callbacks.
-/// Reservation and editing flows must also validate the account and stock.
+/// Buyer callbacks are optional. Owner management uses the shared provider,
+/// which validates the acting account and listing ownership.
 class CatchDetailsScreen extends StatelessWidget {
   const CatchDetailsScreen({
     super.key,
@@ -71,6 +71,291 @@ class CatchDetailsScreen extends StatelessWidget {
               fontSize: 16,
               height: 1.5,
             ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  // ==========================================================
+  // OWNER MANAGEMENT ACTIONS
+  // ==========================================================
+
+  void _showFeedback(
+    BuildContext context,
+    String? error,
+    String successMessage,
+  ) {
+    if (!context.mounted) return;
+    final messenger = ScaffoldMessenger.maybeOf(context);
+    messenger?.hideCurrentSnackBar();
+    messenger?.showSnackBar(
+      SnackBar(
+        content: Text(error ?? successMessage),
+        backgroundColor:
+            error == null ? AppColors.surfaceElevated : AppColors.headerEnd,
+      ),
+    );
+  }
+
+  Future<bool> _confirmAction(
+    BuildContext context, {
+    required String title,
+    required String message,
+    required String actionLabel,
+    bool destructive = false,
+  }) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(title),
+        content: Text(message),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            style: destructive
+                ? FilledButton.styleFrom(
+                    backgroundColor: AppColors.error,
+                    foregroundColor: AppColors.headerEnd,
+                  )
+                : null,
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            child: Text(actionLabel),
+          ),
+        ],
+      ),
+    );
+    return confirmed == true;
+  }
+
+  Future<void> _markSoldOut(
+    BuildContext context,
+    CatchListing listing,
+  ) async {
+    final confirmed = await _confirmAction(
+      context,
+      title: 'Mark as sold out?',
+      message: 'The remaining quantity of ${listing.fishName} will become '
+          '0 kg. The catch will stay in My Records but will no longer '
+          'appear in the Marketplace feed.',
+      actionLabel: 'Mark as sold out',
+    );
+    if (!context.mounted || !confirmed) return;
+
+    final error = catchesProvider.markAsSoldOut(listing.id);
+    _showFeedback(context, error, 'Catch marked as sold out.');
+  }
+
+  Future<void> _toggleListing(
+    BuildContext context,
+    CatchListing listing,
+  ) async {
+    final reopening = !listing.isActive;
+    final confirmed = await _confirmAction(
+      context,
+      title: reopening ? 'Reopen listing?' : 'Pause listing?',
+      message: reopening
+          ? '${listing.fishName} will become available in the Marketplace.'
+          : '${listing.fishName} will be hidden from the Marketplace. '
+              'Its remaining quantity will not change.',
+      actionLabel: reopening ? 'Reopen' : 'Pause',
+    );
+    if (!context.mounted || !confirmed) return;
+
+    final error = catchesProvider.setListingActive(
+      listingId: listing.id,
+      isActive: reopening,
+    );
+    _showFeedback(
+      context,
+      error,
+      reopening ? 'Listing reopened.' : 'Listing paused.',
+    );
+  }
+
+  Future<void> _restock(
+    BuildContext context,
+    CatchListing listing,
+  ) async {
+    final formKey = GlobalKey<FormState>();
+    var input = listing.availableKg > 0
+        ? listing.availableKg.toString()
+        : '';
+
+    final quantity = await showDialog<double>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Restock catch'),
+        content: SizedBox(
+          width: 360,
+          child: Form(
+            key: formKey,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text(
+                  'Current quantity: ${_number(listing.availableKg)} kg. '
+                  'Enter the new total remaining quantity, not the amount '
+                  'to add. Restocking will reopen the listing.',
+                ),
+                const SizedBox(height: 16),
+                TextFormField(
+                  initialValue: input,
+                  autofocus: true,
+                  keyboardType: const TextInputType.numberWithOptions(
+                    decimal: true,
+                  ),
+                  decoration: const InputDecoration(
+                    labelText: 'New available quantity',
+                    hintText: 'e.g. 10.5',
+                    suffixText: 'kg',
+                  ),
+                  onChanged: (value) => input = value,
+                  validator: (value) {
+                    final number = double.tryParse(value?.trim() ?? '');
+                    if (number == null || !number.isFinite || number <= 0) {
+                      return 'Enter a valid quantity greater than zero.';
+                    }
+                    return null;
+                  },
+                ),
+              ],
+            ),
+          ),
+        ),
+        scrollable: true,
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () {
+              if (!(formKey.currentState?.validate() ?? false)) return;
+              Navigator.of(dialogContext).pop(double.parse(input.trim()));
+            },
+            child: const Text('Restock'),
+          ),
+        ],
+      ),
+    );
+    if (!context.mounted || quantity == null) return;
+
+    final error = catchesProvider.restockListing(
+      listingId: listing.id,
+      availableKg: quantity,
+    );
+    _showFeedback(context, error, 'Catch restocked and reopened.');
+  }
+
+  Future<void> _markArrived(
+    BuildContext context,
+    CatchListing listing,
+  ) async {
+    final confirmed = await _confirmAction(
+      context,
+      title: 'Mark as arrived?',
+      message: 'Confirm that ${listing.fishName} has arrived at the '
+          'pickup location. Its expected arrival time will be cleared.',
+      actionLabel: 'Mark as arrived',
+    );
+    if (!context.mounted || !confirmed) return;
+
+    final error = catchesProvider.markAsArrived(listing.id);
+    _showFeedback(context, error, 'Catch marked as arrived.');
+  }
+
+  Future<void> _deleteCatch(
+    BuildContext context,
+    CatchListing listing,
+  ) async {
+    final confirmed = await _confirmAction(
+      context,
+      title: 'Delete catch?',
+      message: '${listing.fishName} will be removed from My Records and '
+          'the Marketplace. This action cannot be undone in this session.',
+      actionLabel: 'Delete catch',
+      destructive: true,
+    );
+    if (!context.mounted || !confirmed) return;
+
+    final error = catchesProvider.deleteListing(listing.id);
+    _showFeedback(context, error, 'Catch deleted successfully.');
+    if (error == null && context.mounted) onBack();
+  }
+
+  Widget _managementActions(BuildContext context, CatchListing listing) {
+    return Container(
+      padding: const EdgeInsets.all(18),
+      decoration: BoxDecoration(
+        color: AppColors.surface,
+        border: Border.all(color: AppColors.divider),
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          const Text(
+            'Manage your catch',
+            style: TextStyle(
+              color: AppColors.textPrimary,
+              fontSize: 18,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+          const SizedBox(height: 8),
+          const Text(
+            'Update stock, availability, or arrival information.',
+            style: TextStyle(color: AppColors.textSecondary, height: 1.5),
+          ),
+          const SizedBox(height: 16),
+          if (onEditCatch != null) ...[
+            FilledButton.icon(
+              onPressed: () => onEditCatch!(listing.id),
+              icon: const Icon(Icons.edit_outlined),
+              label: const Text('Edit catch'),
+            ),
+            const SizedBox(height: 10),
+          ],
+          OutlinedButton.icon(
+            onPressed: () => _restock(context, listing),
+            icon: const Icon(Icons.inventory_2_outlined),
+            label: const Text('Restock catch'),
+          ),
+          if (listing.availableKg > 0) ...[
+            const SizedBox(height: 10),
+            OutlinedButton.icon(
+              onPressed: () => _toggleListing(context, listing),
+              icon: Icon(listing.isActive ? Icons.pause : Icons.play_arrow),
+              label: Text(listing.isActive ? 'Pause listing' : 'Reopen listing'),
+            ),
+            const SizedBox(height: 10),
+            OutlinedButton.icon(
+              onPressed: () => _markSoldOut(context, listing),
+              icon: const Icon(Icons.remove_shopping_cart_outlined),
+              label: const Text('Mark as sold out'),
+            ),
+          ],
+          if (listing.arrivalStatus == CatchArrivalStatus.expected) ...[
+            const SizedBox(height: 10),
+            OutlinedButton.icon(
+              onPressed: () => _markArrived(context, listing),
+              icon: const Icon(Icons.check_circle_outline),
+              label: const Text('Mark as arrived'),
+            ),
+          ],
+          const SizedBox(height: 20),
+          const Divider(height: 1, color: AppColors.divider),
+          const SizedBox(height: 12),
+          TextButton.icon(
+            onPressed: () => _deleteCatch(context, listing),
+            style: TextButton.styleFrom(foregroundColor: AppColors.error),
+            icon: const Icon(Icons.delete_outline),
+            label: const Text('Delete catch'),
           ),
         ],
       ),
@@ -189,11 +474,7 @@ class CatchDetailsScreen extends StatelessWidget {
             onPressed: () => onMessageFisherman!(listing.fishermanId),
             child: const Text('Message fisherman'),
           ),
-        if (isOwner && onEditCatch != null)
-          FilledButton(
-            onPressed: () => onEditCatch!(listing.id),
-            child: const Text('Edit catch'),
-          ),
+        if (isOwner) _managementActions(context, listing),
       ],
     );
   }
