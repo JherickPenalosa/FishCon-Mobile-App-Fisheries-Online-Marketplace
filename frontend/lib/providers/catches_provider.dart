@@ -18,6 +18,31 @@ class CatchesProvider extends ChangeNotifier {
   final List<CatchListing> _listings;
   int _nextListingNumber = 1;
 
+  bool Function(String)? _hasOpenReservations;
+  bool Function(String)? _hasConfirmedReservations;
+
+  /// Connect once when the shared ReservationsProvider is created.
+  /// Before that integration, the prototype has no active reservations.
+  void configureReservationGuards({
+    required bool Function(String) hasOpenReservations,
+    required bool Function(String) hasConfirmedReservations,
+  }) {
+    _hasOpenReservations = hasOpenReservations;
+    _hasConfirmedReservations = hasConfirmedReservations;
+  }
+
+  /// Disconnect when the ReservationsProvider is disposed.
+  void clearReservationGuards() {
+    _hasOpenReservations = null;
+    _hasConfirmedReservations = null;
+  }
+
+  bool hasOpenReservations(String listingId) =>
+      _hasOpenReservations?.call(listingId) ?? false;
+
+  bool hasConfirmedReservations(String listingId) =>
+      _hasConfirmedReservations?.call(listingId) ?? false;
+
   void _onAccountChanged() => notifyListeners();
 
   @override
@@ -146,6 +171,28 @@ class CatchesProvider extends ChangeNotifier {
     final nextArrival = arrivalStatus ?? current.arrivalStatus;
     final nextExpected = expectedArrivalAt ?? current.expectedArrivalAt;
 
+    // Preserve the catch identity and pickup terms of open requests.
+    if (hasOpenReservations(listingId) &&
+        ((fishName != null && fishName.trim() != current.fishName) ||
+            (pickupLocation != null &&
+                pickupLocation.trim() != current.pickupLocation))) {
+      return 'Resolve active reservations before changing the fish name or pickup location.';
+    }
+
+    if (hasConfirmedReservations(listingId)) {
+      if (availableKg != null && availableKg != current.availableKg) {
+        return 'Resolve confirmed reservations before changing stock manually.';
+      }
+
+      // Marking an expected catch as arrived is allowed. Moving a confirmed
+      // pickup back to expected status or changing its schedule is not.
+      if (nextArrival == CatchArrivalStatus.expected &&
+          (current.arrivalStatus != CatchArrivalStatus.expected ||
+              nextExpected != current.expectedArrivalAt)) {
+        return 'Resolve confirmed reservations before changing the expected arrival schedule.';
+      }
+    }
+
     final error = _validateDetails(
       fishName: fishName ?? current.fishName,
       pricePerKg: pricePerKg ?? current.pricePerKg,
@@ -174,6 +221,26 @@ class CatchesProvider extends ChangeNotifier {
       expectedArrivalAt: expectedArrivalAt,
     );
 
+    notifyListeners();
+    return null;
+  }
+
+  /// Internal transaction entry point for ReservationsProvider.
+  /// The reservation provider validates the reservation and computes the
+  /// new remaining stock before calling this method. Owner checks remain.
+  /// Do not call this method from catch management screens.
+  String? updateReservationStock({
+    required String listingId,
+    required double availableKg,
+  }) {
+    final index = _ownedIndex(listingId);
+    if (index < 0) return _ownershipError;
+    if (!availableKg.isFinite || availableKg < 0) {
+      return 'The remaining stock must be a finite non-negative quantity.';
+    }
+
+    final current = _listings[index];
+    _listings[index] = current.copyWith(availableKg: availableKg);
     notifyListeners();
     return null;
   }
@@ -225,6 +292,9 @@ class CatchesProvider extends ChangeNotifier {
   String? deleteListing(String listingId) {
     final index = _ownedIndex(listingId);
     if (index < 0) return _ownershipError;
+    if (hasOpenReservations(listingId)) {
+      return 'Resolve all pending and confirmed reservations before deleting this catch.';
+    }
     _listings.removeAt(index);
     notifyListeners();
     return null;
