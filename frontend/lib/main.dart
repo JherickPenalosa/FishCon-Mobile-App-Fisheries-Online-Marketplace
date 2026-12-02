@@ -2,11 +2,14 @@ import 'package:flutter/material.dart';
 
 import 'providers/auth_provider.dart';
 import 'providers/catches_provider.dart';
+import 'providers/messages_provider.dart';
 import 'providers/reservations_provider.dart';
 import 'screens/catch_details_screen.dart';
 import 'screens/catch_form_screen.dart';
+import 'screens/chat_screen.dart';
 import 'screens/landing_screen.dart';
 import 'screens/marketplace_screen.dart';
+import 'screens/messages_screen.dart';
 import 'screens/my_records_screen.dart';
 import 'screens/reservation_details_screen.dart';
 import 'screens/reservation_form_screen.dart';
@@ -26,17 +29,19 @@ class MyApp extends StatefulWidget {
   State<MyApp> createState() => _MyAppState();
 }
 
-/// The marketplace can display a catch, its editor, or a reservation form.
-enum _MarketplaceForm { none, editCatch, reserveCatch }
+/// The marketplace can display details, a form, or a private chat.
+enum _MarketplaceForm { none, editCatch, reserveCatch, messageFisherman }
 
 class _MyAppState extends State<MyApp> {
   final AuthProvider _authProvider = AuthProvider();
   late final CatchesProvider _catchesProvider;
   late final ReservationsProvider _reservationsProvider;
+  late final MessagesProvider _messagesProvider;
 
   // Marketplace navigation.
   String? _selectedCatchId;
   _MarketplaceForm _marketplaceForm = _MarketplaceForm.none;
+  String? _marketplaceParticipantId;
 
   // My Records navigation.
   String? _selectedRecordId;
@@ -44,6 +49,9 @@ class _MyAppState extends State<MyApp> {
 
   // Buyer orders and fisherman order requests navigation.
   String? _selectedReservationId;
+
+  // Inbox navigation is independent of Marketplace chat navigation.
+  String? _selectedParticipantId;
 
   @override
   void initState() {
@@ -53,6 +61,7 @@ class _MyAppState extends State<MyApp> {
       authProvider: _authProvider,
       catchesProvider: _catchesProvider,
     );
+    _messagesProvider = MessagesProvider(authProvider: _authProvider);
   }
 
   // ==========================================================
@@ -68,6 +77,8 @@ class _MyAppState extends State<MyApp> {
       _selectedRecordId = null;
       _isRecordFormOpen = false;
       _selectedReservationId = null;
+      _selectedParticipantId = null;
+      _marketplaceParticipantId = null;
     });
   }
 
@@ -103,6 +114,7 @@ class _MyAppState extends State<MyApp> {
     setState(() {
       _selectedCatchId = listingId;
       _marketplaceForm = _MarketplaceForm.none;
+      _marketplaceParticipantId = null;
     });
   }
 
@@ -111,6 +123,7 @@ class _MyAppState extends State<MyApp> {
     setState(() {
       _selectedCatchId = null;
       _marketplaceForm = _MarketplaceForm.none;
+      _marketplaceParticipantId = null;
     });
   }
 
@@ -130,20 +143,48 @@ class _MyAppState extends State<MyApp> {
     });
   }
 
-  /// Both cancellation and successful submission return to catch details.
+  /// Opens a buyer's chat with the owner of the currently selected catch.
+  void _openMarketplaceChat(String participantId) {
+    if (!mounted) return;
+    final user = _authProvider.currentUser;
+    final selectedId = _selectedCatchId;
+    if (user == null || !user.isBuyer || selectedId == null) return;
+
+    final listing = _catchesProvider.listingById(selectedId);
+    if (listing == null ||
+        listing.fishermanId != participantId ||
+        !_messagesProvider.canMessage(participantId)) {
+      return;
+    }
+
+    setState(() {
+      _marketplaceParticipantId = participantId;
+      _marketplaceForm = _MarketplaceForm.messageFisherman;
+    });
+  }
+
+  /// Closing a form or chat returns to the selected catch details.
   void _closeMarketplaceForm() {
     if (!mounted) return;
-    setState(() => _marketplaceForm = _MarketplaceForm.none);
+    setState(() {
+      _marketplaceForm = _MarketplaceForm.none;
+      _marketplaceParticipantId = null;
+    });
   }
 
   Widget _buildMarketplace(BuildContext context) {
     final selectedId = _selectedCatchId;
     final form = _marketplaceForm;
-    final showForm =
-        selectedId != null && form != _MarketplaceForm.none;
+    final participantId = _marketplaceParticipantId;
+    final showChat = selectedId != null &&
+        form == _MarketplaceForm.messageFisherman &&
+        participantId != null;
+    final showForm = selectedId != null &&
+        (form == _MarketplaceForm.editCatch ||
+            form == _MarketplaceForm.reserveCatch);
 
     return IndexedStack(
-      index: showForm ? 2 : (selectedId == null ? 0 : 1),
+      index: showForm || showChat ? 2 : (selectedId == null ? 0 : 1),
       children: [
         MarketplaceScreen(
           key: const ValueKey('marketplace_feed'),
@@ -160,6 +201,7 @@ class _MyAppState extends State<MyApp> {
             onBack: _closeCatch,
             onEditCatch: _editMarketplaceCatch,
             onRequestReservation: _openReservationForm,
+            onMessageFisherman: _openMarketplaceChat,
           ),
         if (selectedId != null && form == _MarketplaceForm.editCatch)
           CatchFormScreen(
@@ -179,6 +221,16 @@ class _MyAppState extends State<MyApp> {
             reservationsProvider: _reservationsProvider,
             onBack: _closeMarketplaceForm,
             onSaved: _closeMarketplaceForm,
+          ),
+        if (selectedId != null &&
+            form == _MarketplaceForm.messageFisherman &&
+            participantId != null)
+          ChatScreen(
+            key: ValueKey('marketplace_chat_$participantId'),
+            participantId: participantId,
+            authProvider: _authProvider,
+            messagesProvider: _messagesProvider,
+            onBack: _closeMarketplaceForm,
           ),
       ],
     );
@@ -311,12 +363,53 @@ class _MyAppState extends State<MyApp> {
   }
 
   // ==========================================================
+  // MESSAGING NAVIGATION
+  // ==========================================================
+
+  void _openConversation(String participantId) {
+    if (!mounted || !_messagesProvider.canMessage(participantId)) return;
+    setState(() => _selectedParticipantId = participantId);
+  }
+
+  void _closeConversation() {
+    if (!mounted) return;
+    setState(() => _selectedParticipantId = null);
+  }
+
+  Widget _buildMessages(BuildContext context) {
+    final participantId = _selectedParticipantId;
+
+    // Keep the inbox mounted while the selected chat is open.
+    // Only mount the chat when it is the visible child.
+    return IndexedStack(
+      index: participantId == null ? 0 : 1,
+      children: [
+        MessagesScreen(
+          key: const ValueKey('messages_feed'),
+          authProvider: _authProvider,
+          messagesProvider: _messagesProvider,
+          onConversationSelected: _openConversation,
+        ),
+        if (participantId != null)
+          ChatScreen(
+            key: ValueKey('inbox_chat_$participantId'),
+            participantId: participantId,
+            authProvider: _authProvider,
+            messagesProvider: _messagesProvider,
+            onBack: _closeConversation,
+          ),
+      ],
+    );
+  }
+
+  // ==========================================================
   // PROVIDER CLEANUP
   // ==========================================================
 
   @override
   void dispose() {
-    // Reservations detach guards and auth listeners before catches are disposed.
+    // Dispose dependent providers before their shared dependencies.
+    _messagesProvider.dispose();
     _reservationsProvider.dispose();
     _catchesProvider.dispose();
     _authProvider.dispose();
@@ -351,6 +444,7 @@ class _MyAppState extends State<MyApp> {
                 if (user.isFisherman)
                   WorkspaceSection.myRecords: _buildMyRecords,
                 WorkspaceSection.reservations: _buildReservations,
+                WorkspaceSection.messages: _buildMessages,
               },
             ),
     );
