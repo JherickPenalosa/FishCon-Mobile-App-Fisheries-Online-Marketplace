@@ -100,9 +100,9 @@ class SampleCatches {
             'Please check back for the next catch.',
         // Keep the existing asset spelling: galungong, with one middle "g".
         imagePaths: const [
-          'assets/images/catches/galungong_1.jpg',
-          'assets/images/catches/galungong_2.jpg',
-          'assets/images/catches/galungong_3.jpg',
+          'assets/images/catches/galunggong_1.jpg',
+          'assets/images/catches/galunggong_2.jpg',
+          'assets/images/catches/galunggong_3.jpg',
         ],
       ),
     ];
