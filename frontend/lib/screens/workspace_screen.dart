@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../constants/app_colors.dart';
 import '../models/app_user.dart';
 import '../providers/auth_provider.dart';
+import '../providers/notifications_provider.dart';
 import '../widgets/fishcon_brand.dart';
 
 /// Destinations shared by the desktop sidebar and compact-screen drawer.
@@ -11,6 +12,7 @@ enum WorkspaceSection {
   myRecords,
   reservations,
   messages,
+  notifications,
   profile,
 }
 
@@ -24,11 +26,15 @@ class WorkspaceScreen extends StatefulWidget {
     required this.authProvider,
     required this.onLoggedOut,
     this.pageBuilders = const {},
+    this.notificationsProvider,
   });
 
   final AuthProvider authProvider;
   final VoidCallback onLoggedOut;
   final Map<WorkspaceSection, WidgetBuilder> pageBuilders;
+
+  /// Owned by the application root. Optional until notification integration.
+  final NotificationsProvider? notificationsProvider;
 
   @override
   State<WorkspaceScreen> createState() => _WorkspaceScreenState();
@@ -38,12 +44,17 @@ class _WorkspaceScreenState extends State<WorkspaceScreen> {
   final _scaffoldKey = GlobalKey<ScaffoldState>();
   WorkspaceSection _selectedSection = WorkspaceSection.marketplace;
 
+  bool get _notificationsEnabled =>
+      widget.notificationsProvider != null &&
+      widget.pageBuilders.containsKey(WorkspaceSection.notifications);
+
   List<WorkspaceSection> _sectionsFor(AppUser user) {
     return [
       WorkspaceSection.marketplace,
       if (user.isFisherman) WorkspaceSection.myRecords,
       WorkspaceSection.reservations,
       WorkspaceSection.messages,
+      if (_notificationsEnabled) WorkspaceSection.notifications,
       WorkspaceSection.profile,
     ];
   }
@@ -55,6 +66,7 @@ class _WorkspaceScreenState extends State<WorkspaceScreen> {
       WorkspaceSection.reservations =>
         user.isFisherman ? 'Order Requests' : 'My Orders',
       WorkspaceSection.messages => 'Messages',
+      WorkspaceSection.notifications => 'Notifications',
       WorkspaceSection.profile => 'My Profile',
     };
   }
@@ -311,6 +323,10 @@ class _WorkspaceScreenState extends State<WorkspaceScreen> {
               ],
             ),
           ),
+          if (_notificationsEnabled) ...[
+            const SizedBox(width: 8),
+            _notificationBell(selected),
+          ],
           const SizedBox(width: 12),
           IconButton(
             tooltip: 'Open my profile',
@@ -334,6 +350,41 @@ class _WorkspaceScreenState extends State<WorkspaceScreen> {
           ),
         ],
       ),
+    );
+  }
+
+  /// Rebuild only the bell when notifications change. The active workspace
+  /// page stays mounted and retains its current navigation and form state.
+  Widget _notificationBell(WorkspaceSection selected) {
+    final provider = widget.notificationsProvider;
+    if (provider == null) return const SizedBox.shrink();
+
+    return ListenableBuilder(
+      listenable: provider,
+      builder: (context, child) {
+        final count = provider.unreadCount;
+        final isSelected = selected == WorkspaceSection.notifications;
+        final tooltip = count == 0
+            ? 'Open notifications'
+            : 'Open notifications ($count unread)';
+
+        return IconButton(
+          tooltip: tooltip,
+          onPressed: () => _selectSection(WorkspaceSection.notifications),
+          color: isSelected ? AppColors.primary : AppColors.textSecondary,
+          icon: Badge(
+            isLabelVisible: count > 0,
+            backgroundColor: AppColors.primary,
+            textColor: AppColors.background,
+            label: Text(count > 99 ? '99+' : '$count'),
+            child: Icon(
+              isSelected
+                  ? Icons.notifications_rounded
+                  : Icons.notifications_none_rounded,
+            ),
+          ),
+        );
+      },
     );
   }
 
@@ -372,6 +423,11 @@ class _WorkspaceScreenState extends State<WorkspaceScreen> {
           'Your conversations',
           'Keep questions about catches and pickup arrangements '
               'together with the person you are buying from or selling to.',
+        ),
+      WorkspaceSection.notifications => (
+          'Your notifications',
+          'Stay updated with nearby catches, reservation activity, '
+              'and private messages.',
         ),
       WorkspaceSection.profile => ('', ''),
     };
