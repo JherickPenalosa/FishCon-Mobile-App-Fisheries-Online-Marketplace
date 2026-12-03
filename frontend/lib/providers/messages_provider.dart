@@ -1,17 +1,25 @@
 import 'package:flutter/foundation.dart';
 
+import '../models/app_notification.dart';
 import '../models/app_user.dart';
 import '../models/chat_message.dart';
 import '../models/conversation.dart';
 import 'auth_provider.dart';
+import 'notifications_provider.dart';
 
 /// Shared, session-only private messages. Create once at the app root.
 class MessagesProvider extends ChangeNotifier {
-  MessagesProvider({required this._authProvider}) {
+  MessagesProvider({
+    required this._authProvider,
+    this._notificationsProvider,
+  }) {
     _authProvider.addListener(_onAccountChanged);
   }
 
   final AuthProvider _authProvider;
+
+  // Optional until the shared notification provider is wired at the app root.
+  final NotificationsProvider? _notificationsProvider;
   final List<ChatMessage> _messages = [];
   int _nextMessageNumber = 1;
 
@@ -143,8 +151,28 @@ class MessagesProvider extends ChangeNotifier {
       sentAt: sentAt,
     ));
 
+    _notifyRecipient(sender: sender, recipient: recipient);
     notifyListeners();
     return null;
+  }
+
+  /// Publish a recipient-only alert after a successful message send.
+  /// Keep private message content out of the notification preview.
+  void _notifyRecipient({
+    required AppUser sender,
+    required AppUser recipient,
+  }) {
+    final error = _notificationsProvider?.createNotification(
+      recipientId: recipient.id,
+      type: AppNotificationType.newMessage,
+      title: 'New message',
+      message: '${sender.fullName} sent you a private message.',
+      // The recipient opens a conversation with the original sender.
+      targetId: sender.id,
+    );
+    if (error != null) {
+      debugPrint('Message notification was not created: $error');
+    }
   }
 
   /// Marks only incoming messages in this conversation as read.
