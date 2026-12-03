@@ -1,15 +1,18 @@
 import 'package:flutter/foundation.dart';
 
+import '../models/app_notification.dart';
 import '../models/catch_listing.dart';
 import '../models/catch_reservation.dart';
 import 'auth_provider.dart';
 import 'catches_provider.dart';
+import 'notifications_provider.dart';
 
 /// Shared, session-only reservation state. Create once at the app root.
 class ReservationsProvider extends ChangeNotifier {
   ReservationsProvider({
     required this._authProvider,
     required this._catchesProvider,
+    this._notificationsProvider,
   }) {
     _catchesProvider.configureReservationGuards(
       hasOpenReservations: hasOpenReservationsForListing,
@@ -20,6 +23,8 @@ class ReservationsProvider extends ChangeNotifier {
 
   final AuthProvider _authProvider;
   final CatchesProvider _catchesProvider;
+  // Optional until the notification module is connected at the app root.
+  final NotificationsProvider? _notificationsProvider;
   final List<CatchReservation> _reservations = [];
   int _nextId = 1;
   bool _changingStock = false;
@@ -124,7 +129,7 @@ class ReservationsProvider extends ChangeNotifier {
       return 'You already have a pending request for this catch.';
     }
 
-    _reservations.add(CatchReservation(
+    final reservation = CatchReservation(
       id: 'reservation_${_nextId++}',
       listingId: listing.id,
       buyerId: buyer.id,
@@ -138,7 +143,9 @@ class ReservationsProvider extends ChangeNotifier {
       requestedPickupAt: requestedPickupAt,
       note: note,
       createdAt: now,
-    ));
+    );
+    _reservations.add(reservation);
+    _notifyReservationEvent(reservation);
     notifyListeners();
     return null;
   }
@@ -233,14 +240,12 @@ class ReservationsProvider extends ChangeNotifier {
   int _ownerIndex(String id) {
     final user = _authProvider.currentUser;
     final index = _indexOf(id);
-
     if (user == null ||
         !user.isFisherman ||
         index < 0 ||
         !_reservations[index].belongsToFisherman(user.id)) {
       return -1;
     }
-
     return index;
   }
 
@@ -249,7 +254,9 @@ class ReservationsProvider extends ChangeNotifier {
     if (!current.canTransitionTo(next)) {
       return 'Cannot change ${current.status.label} to ${next.label}.';
     }
-    _reservations[index] = current.transitionTo(next);
+    final updated = current.transitionTo(next);
+    _reservations[index] = updated;
+    _notifyReservationEvent(updated, previousStatus: current.status);
     notifyListeners();
     return null;
   }
@@ -283,8 +290,74 @@ class ReservationsProvider extends ChangeNotifier {
     } finally {
       _changingStock = false;
     }
+    // Publish only after the stock update has succeeded.
+    _notifyReservationEvent(updated, previousStatus: current.status);
     notifyListeners();
     return null;
+  }
+
+  /// Publishes a notification to the other participant after a successful
+  /// reservation event. The previous status identifies who cancelled it.
+  void _notifyReservationEvent(
+    CatchReservation reservation, {
+    ReservationStatus? previousStatus,
+  }) {
+    final notifications = _notificationsProvider;
+    if (notifications == null) return;
+
+    final quantity = reservation.quantityKg.toStringAsFixed(2);
+    final catchDescription = '$quantity kg of ${reservation.fishName}';
+    final (recipientId, type, message) = switch (reservation.status) {
+      ReservationStatus.pending => (
+        reservation.fishermanId,
+        AppNotificationType.reservationRequested,
+        '${reservation.buyerName} requested $catchDescription.',
+      ),
+      ReservationStatus.confirmed => (
+        reservation.buyerId,
+        AppNotificationType.reservationConfirmed,
+        '${reservation.fishermanName} confirmed your reservation for '
+            '$catchDescription.',
+      ),
+      ReservationStatus.declined => (
+        reservation.buyerId,
+        AppNotificationType.reservationDeclined,
+        '${reservation.fishermanName} declined your reservation for '
+            '$catchDescription.',
+      ),
+      ReservationStatus.cancelled when
+          previousStatus == ReservationStatus.pending => (
+        reservation.fishermanId,
+        AppNotificationType.reservationCancelled,
+        '${reservation.buyerName} cancelled the pending request for '
+            '$catchDescription.',
+      ),
+      ReservationStatus.cancelled => (
+        reservation.buyerId,
+        AppNotificationType.reservationCancelled,
+        '${reservation.fishermanName} cancelled your confirmed reservation '
+            'for $catchDescription.',
+      ),
+      ReservationStatus.completed => (
+        reservation.buyerId,
+        AppNotificationType.reservationCompleted,
+        'Your reservation for $catchDescription has been completed by '
+            '${reservation.fishermanName}.',
+      ),
+    };
+
+    final error = notifications.createNotification(
+      recipientId: recipientId,
+      type: type,
+      title: type.label,
+      message: message,
+      targetId: reservation.id,
+    );
+    // A notification validation error must not cause a successful
+    // reservation operation to be reported as failed or retried.
+    if (error != null) {
+      debugPrint('Reservation notification was not created: $error');
+    }
   }
 
   List<CatchReservation> _newestFirst(Iterable<CatchReservation> source) {
