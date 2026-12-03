@@ -1,20 +1,26 @@
 import 'package:flutter/foundation.dart';
 
 import '../data/sample_catches.dart';
+import '../models/app_notification.dart';
 import '../models/catch_listing.dart';
 import 'auth_provider.dart';
+import 'notifications_provider.dart';
 
 /// Shared catch data for the current running session.
 ///
 /// Create once at the app root. Logging out changes the acting account but
 /// keeps catch data. Browser refresh or hot restart resets this prototype data.
 class CatchesProvider extends ChangeNotifier {
-  CatchesProvider({required this._authProvider})
-      : _listings = SampleCatches.createWorkingCopy() {
+  CatchesProvider({
+    required this._authProvider,
+    this._notificationsProvider,
+  }) : _listings = SampleCatches.createWorkingCopy() {
     _authProvider.addListener(_onAccountChanged);
   }
 
   final AuthProvider _authProvider;
+  // Optional until the notification module is connected at the app root.
+  final NotificationsProvider? _notificationsProvider;
   final List<CatchListing> _listings;
   int _nextListingNumber = 1;
 
@@ -130,7 +136,7 @@ class CatchesProvider extends ChangeNotifier {
     );
     if (error != null) return error;
 
-    _listings.add(CatchListing(
+    final listing = CatchListing(
       id: _newListingId(),
       fishermanId: user.id,
       fishermanName: user.fullName,
@@ -145,10 +151,60 @@ class CatchesProvider extends ChangeNotifier {
       imagePaths: imagePaths,
       arrivalStatus: arrivalStatus,
       expectedArrivalAt: expectedArrivalAt,
-    ));
+    );
 
+    _listings.add(listing);
+    _notifyBuyersOfNewCatch(listing);
     notifyListeners();
     return null;
+  }
+
+  /// Only a newly created, available catch generates this event.
+  /// Location matching uses the existing account-level eligibility helper.
+  void _notifyBuyersOfNewCatch(CatchListing listing) {
+    final notifications = _notificationsProvider;
+    if (kDebugMode) {
+      debugPrint('[FishCon notifications] New catch: ${listing.id}');
+      debugPrint(
+        '[FishCon notifications] Provider connected: ${notifications != null}',
+      );
+      debugPrint('[FishCon notifications] Catch available: ${listing.isAvailable}');
+    }
+    if (notifications == null || !listing.isAvailable) return;
+
+    final buyers = _authProvider.buyersInLocation(
+      city: listing.city,
+      barangay: listing.barangay,
+    );
+    if (kDebugMode) {
+      debugPrint('[FishCon notifications] Matching buyers: ${buyers.length}');
+    }
+
+    // Avoid sending the same catch announcement twice to one account.
+    final notifiedIds = <String>{};
+    for (final buyer in buyers) {
+      if (buyer.id == listing.fishermanId || !notifiedIds.add(buyer.id)) {
+        continue;
+      }
+
+      final error = notifications.createNotification(
+        recipientId: buyer.id,
+        type: AppNotificationType.newCatch,
+        title: 'New catch available',
+        message: '${listing.fishermanName} posted '
+            '${listing.availableKg.toStringAsFixed(2)} kg of '
+            '${listing.fishName} in ${listing.barangay}, ${listing.city}.',
+        targetId: listing.id,
+      );
+
+      // A notification validation failure must not turn a successful
+      // catch creation into a failed submission or encourage a retry.
+      if (error != null) {
+        debugPrint('New catch notification was not created: $error');
+      } else if (kDebugMode) {
+        debugPrint('[FishCon notifications] Notification created successfully.');
+      }
+    }
   }
 
   /// Changes only the logged-in fisherman's listing.
