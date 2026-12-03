@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
 
+import 'models/app_notification.dart';
 import 'providers/auth_provider.dart';
 import 'providers/catches_provider.dart';
 import 'providers/messages_provider.dart';
+import 'providers/notifications_provider.dart';
 import 'providers/reservations_provider.dart';
 import 'screens/catch_details_screen.dart';
 import 'screens/catch_form_screen.dart';
@@ -11,6 +13,7 @@ import 'screens/landing_screen.dart';
 import 'screens/marketplace_screen.dart';
 import 'screens/messages_screen.dart';
 import 'screens/my_records_screen.dart';
+import 'screens/notifications_screen.dart';
 import 'screens/reservation_details_screen.dart';
 import 'screens/reservation_form_screen.dart';
 import 'screens/reservations_screen.dart';
@@ -34,6 +37,7 @@ enum _MarketplaceForm { none, editCatch, reserveCatch, messageFisherman }
 
 class _MyAppState extends State<MyApp> {
   final AuthProvider _authProvider = AuthProvider();
+  late final NotificationsProvider _notificationsProvider;
   late final CatchesProvider _catchesProvider;
   late final ReservationsProvider _reservationsProvider;
   late final MessagesProvider _messagesProvider;
@@ -53,15 +57,28 @@ class _MyAppState extends State<MyApp> {
   // Inbox navigation is independent of Marketplace chat navigation.
   String? _selectedParticipantId;
 
+  // Notification destinations are independent of the other workspace pages.
+  AppNotification? _selectedNotification;
+  _MarketplaceForm _notificationCatchForm = _MarketplaceForm.none;
+  String? _notificationParticipantId;
+
   @override
   void initState() {
     super.initState();
-    _catchesProvider = CatchesProvider(authProvider: _authProvider);
+    _notificationsProvider = NotificationsProvider(authProvider: _authProvider);
+    _catchesProvider = CatchesProvider(
+      authProvider: _authProvider,
+      notificationsProvider: _notificationsProvider,
+    );
     _reservationsProvider = ReservationsProvider(
       authProvider: _authProvider,
       catchesProvider: _catchesProvider,
+      notificationsProvider: _notificationsProvider,
     );
-    _messagesProvider = MessagesProvider(authProvider: _authProvider);
+    _messagesProvider = MessagesProvider(
+      authProvider: _authProvider,
+      notificationsProvider: _notificationsProvider,
+    );
   }
 
   // ==========================================================
@@ -79,11 +96,13 @@ class _MyAppState extends State<MyApp> {
       _selectedReservationId = null;
       _selectedParticipantId = null;
       _marketplaceParticipantId = null;
+      _selectedNotification = null;
+      _notificationCatchForm = _MarketplaceForm.none;
+      _notificationParticipantId = null;
     });
   }
 
-  bool get _isFisherman =>
-      _authProvider.currentUser?.isFisherman ?? false;
+  bool get _isFisherman => _authProvider.currentUser?.isFisherman ?? false;
 
   bool _canManageCatch(String listingId) {
     final user = _authProvider.currentUser;
@@ -176,10 +195,12 @@ class _MyAppState extends State<MyApp> {
     final selectedId = _selectedCatchId;
     final form = _marketplaceForm;
     final participantId = _marketplaceParticipantId;
-    final showChat = selectedId != null &&
+    final showChat =
+        selectedId != null &&
         form == _MarketplaceForm.messageFisherman &&
         participantId != null;
-    final showForm = selectedId != null &&
+    final showForm =
+        selectedId != null &&
         (form == _MarketplaceForm.editCatch ||
             form == _MarketplaceForm.reserveCatch);
 
@@ -403,6 +424,181 @@ class _MyAppState extends State<MyApp> {
   }
 
   // ==========================================================
+  // NOTIFICATION NAVIGATION
+  // ==========================================================
+
+  void _showNotificationFeedback(BuildContext context, String message) {
+    if (!context.mounted) return;
+    final messenger = ScaffoldMessenger.maybeOf(context);
+    messenger?.hideCurrentSnackBar();
+    messenger?.showSnackBar(SnackBar(content: Text(message)));
+  }
+
+  /// Never trust a target ID simply because it came from a notification.
+  void _openNotification(BuildContext context, AppNotification notification) {
+    if (!mounted || !context.mounted) return;
+    final user = _authProvider.currentUser;
+    final owned = _notificationsProvider.notificationById(notification.id);
+    if (user == null || owned == null || !owned.belongsTo(user.id)) {
+      _showNotificationFeedback(
+        context,
+        'Notification not found or access denied.',
+      );
+      return;
+    }
+
+    final available = switch (owned.target) {
+      NotificationTarget.catchListing => _canRequestCatch(owned.targetId),
+      NotificationTarget.reservation =>
+        _reservationsProvider.reservationById(owned.targetId) != null,
+      NotificationTarget.conversation => _messagesProvider.canMessage(
+        owned.targetId,
+      ),
+    };
+
+    if (!available) {
+      _showNotificationFeedback(
+        context,
+        'This activity is no longer available or you do not have access.',
+      );
+      return;
+    }
+
+    setState(() {
+      _selectedNotification = owned;
+      _notificationCatchForm = _MarketplaceForm.none;
+      _notificationParticipantId = null;
+    });
+  }
+
+  void _closeNotification() {
+    if (!mounted) return;
+    setState(() {
+      _selectedNotification = null;
+      _notificationCatchForm = _MarketplaceForm.none;
+      _notificationParticipantId = null;
+    });
+  }
+
+  void _openNotificationReservationForm(String listingId) {
+    final selected = _selectedNotification;
+    if (!mounted ||
+        selected == null ||
+        selected.target != NotificationTarget.catchListing ||
+        selected.targetId != listingId ||
+        !_canRequestCatch(listingId)) {
+      return;
+    }
+    setState(() {
+      _notificationCatchForm = _MarketplaceForm.reserveCatch;
+      _notificationParticipantId = null;
+    });
+  }
+
+  void _openNotificationChat(String participantId) {
+    final selected = _selectedNotification;
+    final user = _authProvider.currentUser;
+    if (!mounted ||
+        user == null ||
+        !user.isBuyer ||
+        selected == null ||
+        selected.target != NotificationTarget.catchListing) {
+      return;
+    }
+    final listing = _catchesProvider.listingById(selected.targetId);
+    if (listing == null ||
+        listing.fishermanId != participantId ||
+        !_messagesProvider.canMessage(participantId)) {
+      return;
+    }
+    setState(() {
+      _notificationCatchForm = _MarketplaceForm.messageFisherman;
+      _notificationParticipantId = participantId;
+    });
+  }
+
+  void _closeNotificationCatchForm() {
+    if (!mounted) return;
+    setState(() {
+      _notificationCatchForm = _MarketplaceForm.none;
+      _notificationParticipantId = null;
+    });
+  }
+
+  Widget _buildNotificationDestination(AppNotification notification) {
+    final id = notification.targetId;
+    switch (notification.target) {
+      case NotificationTarget.catchListing:
+        final participantId = _notificationParticipantId;
+        if (_notificationCatchForm == _MarketplaceForm.reserveCatch) {
+          return ReservationFormScreen(
+            key: ValueKey('notification_reserve_$id'),
+            listingId: id,
+            authProvider: _authProvider,
+            catchesProvider: _catchesProvider,
+            reservationsProvider: _reservationsProvider,
+            onBack: _closeNotificationCatchForm,
+            onSaved: _closeNotificationCatchForm,
+          );
+        }
+        if (_notificationCatchForm == _MarketplaceForm.messageFisherman &&
+            participantId != null) {
+          return ChatScreen(
+            key: ValueKey('notification_catch_chat_$participantId'),
+            participantId: participantId,
+            authProvider: _authProvider,
+            messagesProvider: _messagesProvider,
+            onBack: _closeNotificationCatchForm,
+          );
+        }
+        return CatchDetailsScreen(
+          key: ValueKey('notification_catch_$id'),
+          listingId: id,
+          authProvider: _authProvider,
+          catchesProvider: _catchesProvider,
+          onBack: _closeNotification,
+          onRequestReservation: _openNotificationReservationForm,
+          onMessageFisherman: _openNotificationChat,
+        );
+      case NotificationTarget.reservation:
+        return ReservationDetailsScreen(
+          key: ValueKey('notification_reservation_$id'),
+          reservationId: id,
+          authProvider: _authProvider,
+          reservationsProvider: _reservationsProvider,
+          onBack: _closeNotification,
+        );
+      case NotificationTarget.conversation:
+        return ChatScreen(
+          key: ValueKey('notification_chat_$id'),
+          participantId: id,
+          authProvider: _authProvider,
+          messagesProvider: _messagesProvider,
+          onBack: _closeNotification,
+        );
+    }
+  }
+
+  Widget _buildNotifications(BuildContext context) {
+    final selected = _selectedNotification;
+    // Retain the notification filters while a destination is open.
+    // Only mount the destination when it is visible.
+    return IndexedStack(
+      index: selected == null ? 0 : 1,
+      children: [
+        NotificationsScreen(
+          key: const ValueKey('notifications_feed'),
+          authProvider: _authProvider,
+          notificationsProvider: _notificationsProvider,
+          onNotificationSelected: (notification) =>
+              _openNotification(context, notification),
+        ),
+        if (selected != null) _buildNotificationDestination(selected),
+      ],
+    );
+  }
+
+  // ==========================================================
   // PROVIDER CLEANUP
   // ==========================================================
 
@@ -412,6 +608,7 @@ class _MyAppState extends State<MyApp> {
     _messagesProvider.dispose();
     _reservationsProvider.dispose();
     _catchesProvider.dispose();
+    _notificationsProvider.dispose();
     _authProvider.dispose();
     super.dispose();
   }
@@ -439,12 +636,14 @@ class _MyAppState extends State<MyApp> {
               key: ValueKey('workspace_${user.id}'),
               authProvider: _authProvider,
               onLoggedOut: _refreshHome,
+              notificationsProvider: _notificationsProvider,
               pageBuilders: {
                 WorkspaceSection.marketplace: _buildMarketplace,
                 if (user.isFisherman)
                   WorkspaceSection.myRecords: _buildMyRecords,
                 WorkspaceSection.reservations: _buildReservations,
                 WorkspaceSection.messages: _buildMessages,
+                WorkspaceSection.notifications: _buildNotifications,
               },
             ),
     );
