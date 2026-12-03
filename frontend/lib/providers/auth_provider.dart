@@ -21,6 +21,32 @@ class AuthProvider extends ChangeNotifier {
 
   bool get isLoggedIn => currentUser != null;
 
+  /// Returns buyers registered in the same city and barangay.
+  /// Includes both sample and newly registered accounts.
+  List<AppUser> buyersInLocation({
+    required String city,
+    required String barangay,
+  }) {
+    String normalizeLocation(String value) =>
+        value.trim().toLowerCase().replaceAll(RegExp(r'\s+'), ' ');
+
+    final normalizedCity = normalizeLocation(city);
+    final normalizedBarangay = normalizeLocation(barangay);
+
+    if (normalizedCity.isEmpty || normalizedBarangay.isEmpty) {
+      return const <AppUser>[];
+    }
+
+    return List<AppUser>.unmodifiable(
+      _users.where(
+        (user) =>
+            user.isBuyer &&
+            normalizeLocation(user.city) == normalizedCity &&
+            normalizeLocation(user.barangay) == normalizedBarangay,
+      ),
+    );
+  }
+
   AppUser? userById(String userId) {
     for (final user in _users) {
       if (user.id == userId) {
