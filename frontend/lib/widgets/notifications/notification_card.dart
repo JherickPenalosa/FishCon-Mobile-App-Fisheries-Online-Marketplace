@@ -23,6 +23,8 @@ class NotificationCard extends StatelessWidget {
     AppNotificationType.reservationCancelled => Icons.undo,
     AppNotificationType.reservationCompleted => Icons.task_alt,
     AppNotificationType.newMessage => Icons.chat_bubble_outline,
+    AppNotificationType.catchComment => Icons.comment_outlined,
+    AppNotificationType.commentReply => Icons.reply,
   };
 
   Color get _eventColor => switch (notification.type) {
@@ -33,6 +35,8 @@ class NotificationCard extends StatelessWidget {
     AppNotificationType.reservationCancelled => AppColors.textMuted,
     AppNotificationType.reservationCompleted => AppColors.success,
     AppNotificationType.newMessage => AppColors.primary,
+    AppNotificationType.catchComment => AppColors.primary,
+    AppNotificationType.commentReply => AppColors.primary,
   };
 
   String _timestampLabel(BuildContext context) {
