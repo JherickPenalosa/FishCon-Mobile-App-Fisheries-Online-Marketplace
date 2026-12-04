@@ -4,6 +4,7 @@ import '../constants/app_colors.dart';
 import '../models/catch_listing.dart';
 import '../providers/auth_provider.dart';
 import '../providers/catches_provider.dart';
+import '../providers/comments_provider.dart';
 
 /// Catch details displayed inside the authenticated workspace.
 ///
@@ -19,6 +20,8 @@ class CatchDetailsScreen extends StatelessWidget {
     this.onRequestReservation,
     this.onMessageFisherman,
     this.onEditCatch,
+    this.commentsProvider,
+    this.onOpenDiscussion,
   });
 
   final String listingId;
@@ -34,6 +37,12 @@ class CatchDetailsScreen extends StatelessWidget {
 
   /// Receives the owner's catch ID.
   final ValueChanged<String>? onEditCatch;
+
+  /// Optional until the shared discussion module is wired at the app root.
+  final CommentsProvider? commentsProvider;
+
+  /// Receives the catch ID to open its public discussion.
+  final ValueChanged<String>? onOpenDiscussion;
 
   static String _number(double value) {
     return value.toStringAsFixed(2).replaceFirst(RegExp(r'\.?0+$'), '');
@@ -373,6 +382,8 @@ class CatchDetailsScreen extends StatelessWidget {
       CatchAvailability.unavailable => AppColors.warning,
     };
     final expected = listing.expectedArrivalAt;
+    final discussionProvider = commentsProvider;
+    final openDiscussion = onOpenDiscussion;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -474,6 +485,31 @@ class CatchDetailsScreen extends StatelessWidget {
             onPressed: () => onMessageFisherman!(listing.fishermanId),
             child: const Text('Message fisherman'),
           ),
+        if (discussionProvider != null &&
+            openDiscussion != null &&
+            discussionProvider.canViewDiscussion(listing.id)) ...[
+          const SizedBox(height: 12),
+          OutlinedButton.icon(
+            onPressed: () => openDiscussion(listing.id),
+            icon: const Icon(Icons.forum_outlined),
+            label: Text(
+              'Questions & Comments (${discussionProvider.commentCount(listing.id)})',
+              textAlign: TextAlign.center,
+            ),
+          ),
+          const SizedBox(height: 8),
+          Text(
+            discussionProvider.canComment(listing.id)
+                ? 'Ask a question or join the public discussion.'
+                : 'View the public discussion about this catch.',
+            style: const TextStyle(
+              color: AppColors.textSecondary,
+              fontSize: 13,
+              height: 1.5,
+            ),
+          ),
+          const SizedBox(height: 16),
+        ],
         if (isOwner) _managementActions(context, listing),
       ],
     );
@@ -482,7 +518,11 @@ class CatchDetailsScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return ListenableBuilder(
-      listenable: Listenable.merge([authProvider, catchesProvider]),
+      listenable: Listenable.merge([
+        authProvider,
+        catchesProvider,
+        commentsProvider,
+      ]),
       builder: (context, child) {
         final listing = catchesProvider.listingById(listingId);
         final signedIn = authProvider.isLoggedIn;
