@@ -7,6 +7,8 @@ enum AppNotificationType {
   reservationCancelled,
   reservationCompleted,
   newMessage,
+  catchComment,
+  commentReply,
 }
 
 /// Identifies the feature to open when a notification is selected.
@@ -21,10 +23,14 @@ extension AppNotificationTypeInfo on AppNotificationType {
     AppNotificationType.reservationCancelled => 'Reservation cancelled',
     AppNotificationType.reservationCompleted => 'Reservation completed',
     AppNotificationType.newMessage => 'New message',
+    AppNotificationType.catchComment => 'New catch comment',
+    AppNotificationType.commentReply => 'Comment reply',
   };
 
   NotificationTarget get target => switch (this) {
-    AppNotificationType.newCatch => NotificationTarget.catchListing,
+    AppNotificationType.newCatch ||
+    AppNotificationType.catchComment ||
+    AppNotificationType.commentReply => NotificationTarget.catchListing,
     AppNotificationType.reservationRequested ||
     AppNotificationType.reservationConfirmed ||
     AppNotificationType.reservationDeclined ||
@@ -83,7 +89,8 @@ class AppNotification {
   final String title;
   final String message;
 
-  /// Listing ID, reservation ID, or other participant's account ID,
+  /// Listing ID (including comment events), reservation ID, or other
+  /// participant's account ID,
   /// depending on [target]. This does not grant access to the target.
   final String targetId;
   final DateTime createdAt;
@@ -97,6 +104,12 @@ class AppNotification {
   bool get isUnread => readAt == null;
   NotificationTarget get target => type.target;
   String get typeLabel => type.label;
+
+  /// Discussion events use the listing ID as their target. The navigation
+  /// handler can open the discussion rather than the standard catch details.
+  bool get isDiscussionEvent =>
+      type == AppNotificationType.catchComment ||
+      type == AppNotificationType.commentReply;
 
   bool belongsTo(String userId) => recipientId == userId;
 
