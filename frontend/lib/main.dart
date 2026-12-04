@@ -3,9 +3,11 @@ import 'package:flutter/material.dart';
 import 'models/app_notification.dart';
 import 'providers/auth_provider.dart';
 import 'providers/catches_provider.dart';
+import 'providers/comments_provider.dart';
 import 'providers/messages_provider.dart';
 import 'providers/notifications_provider.dart';
 import 'providers/reservations_provider.dart';
+import 'screens/catch_comments_screen.dart';
 import 'screens/catch_details_screen.dart';
 import 'screens/catch_form_screen.dart';
 import 'screens/chat_screen.dart';
@@ -32,8 +34,14 @@ class MyApp extends StatefulWidget {
   State<MyApp> createState() => _MyAppState();
 }
 
-/// The marketplace can display details, a form, or a private chat.
-enum _MarketplaceForm { none, editCatch, reserveCatch, messageFisherman }
+/// Child screens available from a selected catch.
+enum _MarketplaceForm {
+  none,
+  editCatch,
+  reserveCatch,
+  messageFisherman,
+  discussion,
+}
 
 class _MyAppState extends State<MyApp> {
   final AuthProvider _authProvider = AuthProvider();
@@ -41,6 +49,7 @@ class _MyAppState extends State<MyApp> {
   late final CatchesProvider _catchesProvider;
   late final ReservationsProvider _reservationsProvider;
   late final MessagesProvider _messagesProvider;
+  late final CommentsProvider _commentsProvider;
 
   // Marketplace navigation.
   String? _selectedCatchId;
@@ -50,6 +59,7 @@ class _MyAppState extends State<MyApp> {
   // My Records navigation.
   String? _selectedRecordId;
   bool _isRecordFormOpen = false;
+  bool _isRecordDiscussionOpen = false;
 
   // Buyer orders and fisherman order requests navigation.
   String? _selectedReservationId;
@@ -79,6 +89,11 @@ class _MyAppState extends State<MyApp> {
       authProvider: _authProvider,
       notificationsProvider: _notificationsProvider,
     );
+    _commentsProvider = CommentsProvider(
+      authProvider: _authProvider,
+      catchesProvider: _catchesProvider,
+      notificationsProvider: _notificationsProvider,
+    );
   }
 
   // ==========================================================
@@ -93,6 +108,7 @@ class _MyAppState extends State<MyApp> {
       _marketplaceForm = _MarketplaceForm.none;
       _selectedRecordId = null;
       _isRecordFormOpen = false;
+      _isRecordDiscussionOpen = false;
       _selectedReservationId = null;
       _selectedParticipantId = null;
       _marketplaceParticipantId = null;
@@ -102,7 +118,8 @@ class _MyAppState extends State<MyApp> {
     });
   }
 
-  bool get _isFisherman => _authProvider.currentUser?.isFisherman ?? false;
+  bool get _isFisherman =>
+      _authProvider.currentUser?.isFisherman ?? false;
 
   bool _canManageCatch(String listingId) {
     final user = _authProvider.currentUser;
@@ -182,7 +199,19 @@ class _MyAppState extends State<MyApp> {
     });
   }
 
-  /// Closing a form or chat returns to the selected catch details.
+  void _openMarketplaceDiscussion(String listingId) {
+    if (!mounted ||
+        _selectedCatchId != listingId ||
+        !_commentsProvider.canViewDiscussion(listingId)) {
+      return;
+    }
+    setState(() {
+      _marketplaceForm = _MarketplaceForm.discussion;
+      _marketplaceParticipantId = null;
+    });
+  }
+
+  /// Closing a form, chat or discussion returns to catch details.
   void _closeMarketplaceForm() {
     if (!mounted) return;
     setState(() {
@@ -195,17 +224,20 @@ class _MyAppState extends State<MyApp> {
     final selectedId = _selectedCatchId;
     final form = _marketplaceForm;
     final participantId = _marketplaceParticipantId;
-    final showChat =
-        selectedId != null &&
+    final showChat = selectedId != null &&
         form == _MarketplaceForm.messageFisherman &&
         participantId != null;
-    final showForm =
-        selectedId != null &&
+    final showForm = selectedId != null &&
         (form == _MarketplaceForm.editCatch ||
             form == _MarketplaceForm.reserveCatch);
 
+    final showDiscussion = selectedId != null &&
+        form == _MarketplaceForm.discussion;
+
     return IndexedStack(
-      index: showForm || showChat ? 2 : (selectedId == null ? 0 : 1),
+      index: showForm || showChat || showDiscussion
+          ? 2
+          : (selectedId == null ? 0 : 1),
       children: [
         MarketplaceScreen(
           key: const ValueKey('marketplace_feed'),
@@ -223,6 +255,17 @@ class _MyAppState extends State<MyApp> {
             onEditCatch: _editMarketplaceCatch,
             onRequestReservation: _openReservationForm,
             onMessageFisherman: _openMarketplaceChat,
+            commentsProvider: _commentsProvider,
+            onOpenDiscussion: _openMarketplaceDiscussion,
+          ),
+        if (selectedId != null && form == _MarketplaceForm.discussion)
+          CatchCommentsScreen(
+            key: ValueKey('marketplace_discussion_$selectedId'),
+            listingId: selectedId,
+            authProvider: _authProvider,
+            catchesProvider: _catchesProvider,
+            commentsProvider: _commentsProvider,
+            onBack: _closeMarketplaceForm,
           ),
         if (selectedId != null && form == _MarketplaceForm.editCatch)
           CatchFormScreen(
@@ -266,6 +309,7 @@ class _MyAppState extends State<MyApp> {
     setState(() {
       _selectedRecordId = listingId;
       _isRecordFormOpen = false;
+      _isRecordDiscussionOpen = false;
     });
   }
 
@@ -274,6 +318,7 @@ class _MyAppState extends State<MyApp> {
     setState(() {
       _selectedRecordId = null;
       _isRecordFormOpen = false;
+      _isRecordDiscussionOpen = false;
     });
   }
 
@@ -282,6 +327,7 @@ class _MyAppState extends State<MyApp> {
     setState(() {
       _selectedRecordId = null;
       _isRecordFormOpen = true;
+      _isRecordDiscussionOpen = false;
     });
   }
 
@@ -290,6 +336,7 @@ class _MyAppState extends State<MyApp> {
     setState(() {
       _selectedRecordId = listingId;
       _isRecordFormOpen = true;
+      _isRecordDiscussionOpen = false;
     });
   }
 
@@ -299,10 +346,31 @@ class _MyAppState extends State<MyApp> {
     setState(() => _isRecordFormOpen = false);
   }
 
+  void _openRecordDiscussion(String listingId) {
+    if (!mounted ||
+        _selectedRecordId != listingId ||
+        !_canManageCatch(listingId) ||
+        !_commentsProvider.canViewDiscussion(listingId)) {
+      return;
+    }
+    setState(() {
+      _isRecordFormOpen = false;
+      _isRecordDiscussionOpen = true;
+    });
+  }
+
+  void _closeRecordDiscussion() {
+    if (!mounted) return;
+    setState(() => _isRecordDiscussionOpen = false);
+  }
+
   Widget _buildMyRecords(BuildContext context) {
     final selectedId = _selectedRecordId;
+    final showDiscussion = selectedId != null && _isRecordDiscussionOpen;
     final int activeIndex;
-    if (_isRecordFormOpen) {
+    if (showDiscussion) {
+      activeIndex = 2;
+    } else if (_isRecordFormOpen) {
       activeIndex = selectedId == null ? 1 : 2;
     } else {
       activeIndex = selectedId == null ? 0 : 1;
@@ -326,6 +394,17 @@ class _MyAppState extends State<MyApp> {
             catchesProvider: _catchesProvider,
             onBack: _closeRecord,
             onEditCatch: _editRecord,
+            commentsProvider: _commentsProvider,
+            onOpenDiscussion: _openRecordDiscussion,
+          ),
+        if (selectedId != null && _isRecordDiscussionOpen)
+          CatchCommentsScreen(
+            key: ValueKey('record_discussion_$selectedId'),
+            listingId: selectedId,
+            authProvider: _authProvider,
+            catchesProvider: _catchesProvider,
+            commentsProvider: _commentsProvider,
+            onBack: _closeRecordDiscussion,
           ),
         if (_isRecordFormOpen)
           CatchFormScreen(
@@ -448,12 +527,13 @@ class _MyAppState extends State<MyApp> {
     }
 
     final available = switch (owned.target) {
-      NotificationTarget.catchListing => _canRequestCatch(owned.targetId),
+      NotificationTarget.catchListing => owned.isDiscussionEvent
+          ? _commentsProvider.canViewDiscussion(owned.targetId)
+          : _canRequestCatch(owned.targetId),
       NotificationTarget.reservation =>
         _reservationsProvider.reservationById(owned.targetId) != null,
-      NotificationTarget.conversation => _messagesProvider.canMessage(
-        owned.targetId,
-      ),
+      NotificationTarget.conversation =>
+        _messagesProvider.canMessage(owned.targetId),
     };
 
     if (!available) {
@@ -476,6 +556,21 @@ class _MyAppState extends State<MyApp> {
     setState(() {
       _selectedNotification = null;
       _notificationCatchForm = _MarketplaceForm.none;
+      _notificationParticipantId = null;
+    });
+  }
+
+  void _openNotificationDiscussion(String listingId) {
+    final selected = _selectedNotification;
+    if (!mounted ||
+        selected == null ||
+        selected.target != NotificationTarget.catchListing ||
+        selected.targetId != listingId ||
+        !_commentsProvider.canViewDiscussion(listingId)) {
+      return;
+    }
+    setState(() {
+      _notificationCatchForm = _MarketplaceForm.discussion;
       _notificationParticipantId = null;
     });
   }
@@ -529,6 +624,19 @@ class _MyAppState extends State<MyApp> {
     final id = notification.targetId;
     switch (notification.target) {
       case NotificationTarget.catchListing:
+        if (notification.isDiscussionEvent ||
+            _notificationCatchForm == _MarketplaceForm.discussion) {
+          return CatchCommentsScreen(
+            key: ValueKey('notification_discussion_${notification.id}_$id'),
+            listingId: id,
+            authProvider: _authProvider,
+            catchesProvider: _catchesProvider,
+            commentsProvider: _commentsProvider,
+            onBack: notification.isDiscussionEvent
+                ? _closeNotification
+                : _closeNotificationCatchForm,
+          );
+        }
         final participantId = _notificationParticipantId;
         if (_notificationCatchForm == _MarketplaceForm.reserveCatch) {
           return ReservationFormScreen(
@@ -559,6 +667,8 @@ class _MyAppState extends State<MyApp> {
           onBack: _closeNotification,
           onRequestReservation: _openNotificationReservationForm,
           onMessageFisherman: _openNotificationChat,
+          commentsProvider: _commentsProvider,
+          onOpenDiscussion: _openNotificationDiscussion,
         );
       case NotificationTarget.reservation:
         return ReservationDetailsScreen(
@@ -605,6 +715,7 @@ class _MyAppState extends State<MyApp> {
   @override
   void dispose() {
     // Dispose dependent providers before their shared dependencies.
+    _commentsProvider.dispose();
     _messagesProvider.dispose();
     _reservationsProvider.dispose();
     _catchesProvider.dispose();
