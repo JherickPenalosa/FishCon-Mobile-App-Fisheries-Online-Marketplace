@@ -234,6 +234,151 @@ class AuthProvider extends ChangeNotifier {
     return null;
   }
 
+  /// Updates only the authenticated account, without changing its ID or role.
+  /// The expected ID protects against submitting a form from another session.
+  /// Returns null on success, or an error message on failure.
+  /// Changing login identifiers requires the existing account password.
+  String? updateProfile({
+    required String expectedUserId,
+    required String firstName,
+    required String lastName,
+    required DateTime birthDate,
+    required String city,
+    required String barangay,
+    required String contactNumber,
+    String middleName = '',
+    String suffix = '',
+    String addressLine = '',
+    String email = '',
+    String currentPassword = '',
+  }) {
+    final current = currentUser;
+    if (current == null || current.id != expectedUserId) {
+      return 'Your account has changed. Reopen your profile and try again.';
+    }
+
+    if (firstName.trim().isEmpty) {
+      return 'Enter your first name.';
+    }
+    if (lastName.trim().isEmpty) {
+      return 'Enter your last name.';
+    }
+
+    final birthDateError = validateBirthDate(birthDate);
+    if (birthDateError != null) {
+      return birthDateError;
+    }
+    if (city.trim().isEmpty) {
+      return 'Enter your city or municipality.';
+    }
+    if (barangay.trim().isEmpty) {
+      return 'Enter your barangay.';
+    }
+
+    final contactError = validateContactNumber(contactNumber);
+    if (contactError != null) {
+      return contactError;
+    }
+    final emailError = validateEmail(email);
+    if (emailError != null) {
+      return emailError;
+    }
+
+    final normalizedContact = normalizeContactNumber(contactNumber);
+    final normalizedEmail = normalizeEmail(email);
+    final loginIdentifiersChanged =
+        normalizedContact != normalizeContactNumber(current.contactNumber) ||
+        normalizedEmail != normalizeEmail(current.email);
+
+    if (loginIdentifiersChanged && currentPassword != current.password) {
+      return 'Enter your current password to change your contact number or email.';
+    }
+
+    if (_users.any(
+      (user) =>
+          user.id != current.id &&
+          normalizeContactNumber(user.contactNumber) == normalizedContact,
+    )) {
+      return 'This contact number already has an account.';
+    }
+    if (normalizedEmail.isNotEmpty &&
+        _users.any(
+          (user) =>
+              user.id != current.id &&
+              user.hasEmail &&
+              normalizeEmail(user.email) == normalizedEmail,
+        )) {
+      return 'This email address already has an account.';
+    }
+
+    final index = _users.indexWhere((user) => user.id == current.id);
+    if (index == -1) {
+      return 'Your account could not be found.';
+    }
+
+    // Keep the stable account ID, role and password. Historical listing,
+    // reservation and comment snapshots are not rewritten by profile edits.
+    _users[index] = current.copyWith(
+      firstName: firstName.trim(),
+      middleName: middleName.trim(),
+      lastName: lastName.trim(),
+      suffix: suffix.trim(),
+      birthDate: DateTime(birthDate.year, birthDate.month, birthDate.day),
+      city: city.trim(),
+      barangay: barangay.trim(),
+      addressLine: addressLine.trim(),
+      contactNumber: normalizedContact,
+      email: normalizedEmail,
+    );
+
+    notifyListeners();
+    return null;
+  }
+
+  /// Changes the authenticated account's password within this demo session.
+  /// Returns null on success, or a validation error on failure.
+  /// Passwords are compared exactly, consistent with registration and login.
+  String? changePassword({
+    required String expectedUserId,
+    required String currentPassword,
+    required String newPassword,
+    required String confirmPassword,
+  }) {
+    final current = currentUser;
+    if (current == null || current.id != expectedUserId) {
+      return 'Your account has changed. Reopen account security and try again.';
+    }
+
+    if (currentPassword.isEmpty) {
+      return 'Enter your current password.';
+    }
+    if (currentPassword != current.password) {
+      return 'Your current password is incorrect.';
+    }
+
+    final passwordError = validatePassword(newPassword);
+    if (passwordError != null) {
+      return passwordError;
+    }
+    if (newPassword == current.password) {
+      return 'Choose a password different from your current password.';
+    }
+    if (newPassword != confirmPassword) {
+      return 'New passwords do not match.';
+    }
+
+    final index = _users.indexWhere((user) => user.id == current.id);
+    if (index == -1) {
+      return 'Your account could not be found.';
+    }
+
+    // Preserve the account ID, role and all other profile information.
+    _users[index] = current.copyWith(password: newPassword);
+
+    notifyListeners();
+    return null;
+  }
+
   /// Accepts either the registered email or contact number.
   ///
   /// Passwords are compared exactly, without trimming or changing their case.
