@@ -7,18 +7,23 @@ import 'providers/comments_provider.dart';
 import 'providers/messages_provider.dart';
 import 'providers/notifications_provider.dart';
 import 'providers/reservations_provider.dart';
+import 'providers/settings_provider.dart';
+import 'screens/account_security_screen.dart';
 import 'screens/catch_comments_screen.dart';
 import 'screens/catch_details_screen.dart';
 import 'screens/catch_form_screen.dart';
 import 'screens/chat_screen.dart';
+import 'screens/edit_profile_screen.dart';
 import 'screens/landing_screen.dart';
 import 'screens/marketplace_screen.dart';
 import 'screens/messages_screen.dart';
 import 'screens/my_records_screen.dart';
 import 'screens/notifications_screen.dart';
+import 'screens/profile_screen.dart';
 import 'screens/reservation_details_screen.dart';
 import 'screens/reservation_form_screen.dart';
 import 'screens/reservations_screen.dart';
+import 'screens/settings_screen.dart';
 import 'screens/workspace_screen.dart';
 import 'theme/app_theme.dart';
 
@@ -45,6 +50,7 @@ enum _MarketplaceForm {
 
 class _MyAppState extends State<MyApp> {
   final AuthProvider _authProvider = AuthProvider();
+  late final SettingsProvider _settingsProvider;
   late final NotificationsProvider _notificationsProvider;
   late final CatchesProvider _catchesProvider;
   late final ReservationsProvider _reservationsProvider;
@@ -75,7 +81,11 @@ class _MyAppState extends State<MyApp> {
   @override
   void initState() {
     super.initState();
-    _notificationsProvider = NotificationsProvider(authProvider: _authProvider);
+    _settingsProvider = SettingsProvider(authProvider: _authProvider);
+    _notificationsProvider = NotificationsProvider(
+      authProvider: _authProvider,
+      settingsProvider: _settingsProvider,
+    );
     _catchesProvider = CatchesProvider(
       authProvider: _authProvider,
       notificationsProvider: _notificationsProvider,
@@ -709,6 +719,25 @@ class _MyAppState extends State<MyApp> {
   }
 
   // ==========================================================
+  // PROFILE NAVIGATION
+  // ==========================================================
+
+  Widget _buildProfile(BuildContext context) {
+    return _ProfileWorkspace(authProvider: _authProvider);
+  }
+
+  // ==========================================================
+  // APPLICATION SETTINGS
+  // ==========================================================
+
+  Widget _buildSettings(BuildContext context) {
+    return SettingsScreen(
+      authProvider: _authProvider,
+      settingsProvider: _settingsProvider,
+    );
+  }
+
+  // ==========================================================
   // PROVIDER CLEANUP
   // ==========================================================
 
@@ -720,6 +749,7 @@ class _MyAppState extends State<MyApp> {
     _reservationsProvider.dispose();
     _catchesProvider.dispose();
     _notificationsProvider.dispose();
+    _settingsProvider.dispose();
     _authProvider.dispose();
     super.dispose();
   }
@@ -755,8 +785,76 @@ class _MyAppState extends State<MyApp> {
                 WorkspaceSection.reservations: _buildReservations,
                 WorkspaceSection.messages: _buildMessages,
                 WorkspaceSection.notifications: _buildNotifications,
+                WorkspaceSection.profile: _buildProfile,
+                WorkspaceSection.settings: _buildSettings,
               },
             ),
     );
+  }
+}
+
+/// Keeps profile navigation scoped to the current workspace section.
+/// Leaving this section unmounts any editor and discards unsaved changes.
+class _ProfileWorkspace extends StatefulWidget {
+  const _ProfileWorkspace({required this.authProvider});
+
+  final AuthProvider authProvider;
+
+  @override
+  State<_ProfileWorkspace> createState() => _ProfileWorkspaceState();
+}
+
+/// Only one profile destination can be active at a time.
+enum _ProfileDestination { view, edit, security }
+
+class _ProfileWorkspaceState extends State<_ProfileWorkspace> {
+  _ProfileDestination _destination = _ProfileDestination.view;
+
+  void _openProfileEditor() {
+    if (!mounted || !widget.authProvider.isLoggedIn) {
+      return;
+    }
+    setState(() => _destination = _ProfileDestination.edit);
+  }
+
+  void _openAccountSecurity() {
+    if (!mounted || !widget.authProvider.isLoggedIn) {
+      return;
+    }
+    setState(() => _destination = _ProfileDestination.security);
+  }
+
+  void _returnToProfile() {
+    if (!mounted) {
+      return;
+    }
+    setState(() => _destination = _ProfileDestination.view);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    switch (_destination) {
+      case _ProfileDestination.edit:
+        return EditProfileScreen(
+          key: const ValueKey('profile_editor'),
+          authProvider: widget.authProvider,
+          onBack: _returnToProfile,
+          onSaved: _returnToProfile,
+        );
+      case _ProfileDestination.security:
+        return AccountSecurityScreen(
+          key: const ValueKey('account_security'),
+          authProvider: widget.authProvider,
+          onBack: _returnToProfile,
+          onSaved: _returnToProfile,
+        );
+      case _ProfileDestination.view:
+        return ProfileScreen(
+          key: const ValueKey('profile_view'),
+          authProvider: widget.authProvider,
+          onEditProfile: _openProfileEditor,
+          onOpenAccountSecurity: _openAccountSecurity,
+        );
+    }
   }
 }
