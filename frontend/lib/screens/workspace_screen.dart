@@ -14,6 +14,7 @@ enum WorkspaceSection {
   messages,
   notifications,
   profile,
+  settings,
 }
 
 /// The authenticated workspace. The app continues to own [authProvider].
@@ -48,6 +49,10 @@ class _WorkspaceScreenState extends State<WorkspaceScreen> {
       widget.notificationsProvider != null &&
       widget.pageBuilders.containsKey(WorkspaceSection.notifications);
 
+  // Show Settings only after the root supplies its feature screen.
+  bool get _settingsEnabled =>
+      widget.pageBuilders.containsKey(WorkspaceSection.settings);
+
   List<WorkspaceSection> _sectionsFor(AppUser user) {
     return [
       WorkspaceSection.marketplace,
@@ -56,6 +61,7 @@ class _WorkspaceScreenState extends State<WorkspaceScreen> {
       WorkspaceSection.messages,
       if (_notificationsEnabled) WorkspaceSection.notifications,
       WorkspaceSection.profile,
+      if (_settingsEnabled) WorkspaceSection.settings,
     ];
   }
 
@@ -68,6 +74,7 @@ class _WorkspaceScreenState extends State<WorkspaceScreen> {
       WorkspaceSection.messages => 'Messages',
       WorkspaceSection.notifications => 'Notifications',
       WorkspaceSection.profile => 'My Profile',
+      WorkspaceSection.settings => 'Settings',
     };
   }
 
@@ -430,6 +437,10 @@ class _WorkspaceScreenState extends State<WorkspaceScreen> {
               'and private messages.',
         ),
       WorkspaceSection.profile => ('', ''),
+      WorkspaceSection.settings => (
+          'Application settings',
+          'Manage your account-specific notification preferences.',
+        ),
     };
 
     return _WorkspaceContent(
