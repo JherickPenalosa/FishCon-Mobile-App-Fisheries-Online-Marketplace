@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 
 import '../models/app_notification.dart';
 import 'auth_provider.dart';
+import 'settings_provider.dart';
 
 /// Shared, session-only in-app notifications.
 /// Create once at the application root and dispose before AuthProvider.
@@ -9,7 +10,10 @@ import 'auth_provider.dart';
 /// Event producers must validate their domain actions and recipients before
 /// publishing. This provider is not a substitute for backend authorization.
 class NotificationsProvider extends ChangeNotifier {
-  NotificationsProvider({required this._authProvider}) {
+  NotificationsProvider({
+    required this._authProvider,
+    this._settingsProvider,
+  }) {
     _authProvider.addListener(_onAccountChanged);
     if (kDebugMode) {
       debugPrint('[$_traceTag] Initialized.');
@@ -17,6 +21,7 @@ class NotificationsProvider extends ChangeNotifier {
   }
 
   final AuthProvider _authProvider;
+  final SettingsProvider? _settingsProvider;
   final List<AppNotification> _notifications = [];
   int _nextNotificationNumber = 1;
 
@@ -99,7 +104,8 @@ class NotificationsProvider extends ChangeNotifier {
   // ==========================================================
 
   /// Publishes a notification after a successful, validated domain event.
-  /// Returns null on success or a validation error on failure.
+  /// Returns null on success (including intentional preference suppression)
+  /// or a validation error on failure. Suppression does not change history.
   ///
   /// Unlike the read methods, this intentionally accepts a recipient other
   /// than the signed-in account. For example, a buyer requesting a catch
@@ -131,6 +137,24 @@ class NotificationsProvider extends ChangeNotifier {
 
     if (type == AppNotificationType.newCatch && !recipient.isBuyer) {
       return 'New catch notifications are intended for buyers.';
+    }
+
+    // Check the recipient's preferences, not the event sender's settings.
+    // Until the shared settings provider is connected, keep all alerts enabled.
+    if (_settingsProvider?.allowsNotification(
+          recipientId: recipient.id,
+          type: type,
+        ) ==
+        false) {
+      if (kDebugMode) {
+        debugPrint(
+          '[$_traceTag] Suppressed by recipient preferences | '
+          'recipient: ${recipient.id} | type: ${type.name}',
+        );
+      }
+      // A muted alert is not a failed domain action. Do not allocate an ID,
+      // append a notification, or notify listeners for an unchanged list.
+      return null;
     }
 
     final now = DateTime.now();
