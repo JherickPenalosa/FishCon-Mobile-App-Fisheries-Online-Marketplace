@@ -1,3 +1,6 @@
+import 'workspace_sidebar.dart';
+import '../screens/messages/conversations_screen.dart';
+
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -15,27 +18,40 @@ import 'account_navigation_controller.dart';
 class AccountShell extends StatefulWidget {
   const AccountShell({
     super.key,
+    this.useNavigationRail = false,
+    this.shortcuts = const {},
     required this.homeBuilder,
     required this.onNotificationSelected,
     this.notificationDestinationBuilder,
   });
 
+  final bool useNavigationRail;
+  final Map<String, WidgetBuilder> shortcuts;
   final WidgetBuilder homeBuilder;
   final ValueChanged<AppNotification> onNotificationSelected;
 
   final WidgetBuilder? Function(AppNotification notification)?
-      notificationDestinationBuilder;
+  notificationDestinationBuilder;
+
+  static void selectTab(BuildContext context, int index) =>
+      _stateOf(context)._selectTab(index);
+
+  /// Let sidebar changes await the same discard decision as Back.
+  static void registerFormGuard(
+    BuildContext context,
+    Future<bool> Function() confirm,
+  ) {
+    final route = ModalRoute.of(context);
+    final shell = context.findAncestorStateOfType<_AccountShellState>();
+    if (shell != null && route != null) shell._formGuards[route] = confirm;
+  }
 
   static void openSettings(BuildContext context) {
-    _stateOf(context)._openPage(
-      _AccountShellState.settingsRoute,
-    );
+    _stateOf(context)._openPage(_AccountShellState.settingsRoute);
   }
 
   static void openNotifications(BuildContext context) {
-    _stateOf(context)._openPage(
-      _AccountShellState.notificationsRoute,
-    );
+    _stateOf(context)._openPage(_AccountShellState.notificationsRoute);
   }
 
   static _AccountShellState _stateOf(BuildContext context) {
@@ -60,7 +76,11 @@ class _AccountShellState extends State<AccountShell> {
   static const String notificationsRoute = '/notifications';
 
   final _navigatorKey = GlobalKey<NavigatorState>();
-  final _routeObserver = _AccountRouteObserver();
+  bool _collapsed = false;
+  String? _route = '/';
+  late final _routeObserver = _AccountRouteObserver((name) {
+    if (mounted && name != _route) setState(() => _route = name);
+  });
 
   AccountNavigationController? _navigationController;
   bool _navigating = false;
@@ -72,9 +92,7 @@ class _AccountShellState extends State<AccountShell> {
     final user = context.read<AuthProvider>().currentUser;
 
     if (_navigationController == null && user != null) {
-      _navigationController = AccountNavigationController(
-        role: user.role,
-      );
+      _navigationController = AccountNavigationController(role: user.role);
     }
   }
 
@@ -93,6 +111,8 @@ class _AccountShellState extends State<AccountShell> {
   }
 
   /// Respects pages that block leaving, including unfinished forms.
+  final _formGuards = Expando<Future<bool> Function()>();
+
   Future<bool> _closeTopPage() async {
     final navigator = _navigatorKey.currentState;
 
@@ -102,6 +122,24 @@ class _AccountShellState extends State<AccountShell> {
 
     final previousRoute = _routeObserver.currentRoute;
 
+    // Sidebar shortcuts must swap routes before the next paint. Leave
+    // protected forms and dialogs to their own dismissal handlers.
+    if (widget.useNavigationRail &&
+        MediaQuery.sizeOf(context).width >= 900 &&
+        previousRoute is PageRoute &&
+        !previousRoute.willHandlePopInternally) {
+      if (previousRoute.popDisposition != RoutePopDisposition.pop) {
+        final confirm = _formGuards[previousRoute];
+        if (confirm == null ||
+            !await confirm() ||
+            !mounted ||
+            previousRoute != _routeObserver.currentRoute) {
+          return false;
+        }
+      }
+      navigator.removeRoute(previousRoute);
+      return true;
+    }
     await navigator.maybePop();
 
     if (!mounted) {
@@ -166,21 +204,18 @@ class _AccountShellState extends State<AccountShell> {
         }
       }
 
-      if (!mounted ||
-          _routeObserver.currentRoute?.settings.name == routeName) {
+      if (!mounted || _routeObserver.currentRoute?.settings.name == routeName) {
         return;
       }
 
-      _navigatorKey.currentState?.pushNamed<void>(routeName);
+      _navigatorKey.currentState?.pushNamed<dynamic>(routeName);
     } finally {
       _navigating = false;
     }
   }
 
   /// Used by both notification cards and temporary banners.
-  Future<void> _openNotification(
-    AppNotification notification,
-  ) async {
+  Future<void> _openNotification(AppNotification notification) async {
     if (_navigating) {
       return;
     }
@@ -194,8 +229,9 @@ class _AccountShellState extends State<AccountShell> {
         return;
       }
 
-      final destinationBuilder =
-          widget.notificationDestinationBuilder?.call(notification);
+      final destinationBuilder = widget.notificationDestinationBuilder?.call(
+        notification,
+      );
 
       if (destinationBuilder == null) {
         widget.onNotificationSelected(notification);
@@ -204,9 +240,7 @@ class _AccountShellState extends State<AccountShell> {
 
       _navigatorKey.currentState?.push<void>(
         MaterialPageRoute<void>(
-          settings: RouteSettings(
-            name: '/notification/${notification.id}',
-          ),
+          settings: RouteSettings(name: '/notification/${notification.id}'),
           builder: destinationBuilder,
         ),
       );
@@ -218,88 +252,90 @@ class _AccountShellState extends State<AccountShell> {
   Route<dynamic> _generateRoute(RouteSettings settings) {
     final WidgetBuilder builder;
 
+    final shortcut = widget.shortcuts[settings.name];
+    if (shortcut != null) {
+      return MaterialPageRoute<dynamic>(settings: settings, builder: shortcut);
+    }
     switch (settings.name) {
+      case '/messages':
+        builder = (_) => const ConversationsScreen();
+        break;
       case homeRoute:
         builder = widget.homeBuilder;
         break;
 
       case settingsRoute:
         builder = (_) => SettingsScreen(
-              onBackPressed: () {
-                _goBack();
-              },
-              onNotificationsPressed: () {
-                _openPage(notificationsRoute);
-              },
-            );
+          onBackPressed: () {
+            _goBack();
+          },
+          onNotificationsPressed: () {
+            _openPage(notificationsRoute);
+          },
+        );
         break;
 
       case notificationsRoute:
         builder = (_) => NotificationsScreen(
-              onBackPressed: () {
-                _goBack();
-              },
-              onSettingsPressed: () {
-                _openPage(settingsRoute);
-              },
-              onNotificationSelected: (notification) {
-                _openNotification(notification);
-              },
-            );
+          onBackPressed: () {
+            _goBack();
+          },
+          onSettingsPressed: () {
+            _openPage(settingsRoute);
+          },
+          onNotificationSelected: (notification) {
+            _openNotification(notification);
+          },
+        );
         break;
 
       default:
-        throw FlutterError(
-          'Unknown account route: ${settings.name}',
-        );
+        throw FlutterError('Unknown account route: ${settings.name}');
     }
 
-    return MaterialPageRoute<void>(
-      settings: settings,
-      builder: builder,
-    );
+    return MaterialPageRoute<void>(settings: settings, builder: builder);
   }
 
-  List<BottomNavigationBarItem> _navigationItems(UserRole role) {
+  List<NavigationDestination> _navigationItems(UserRole role) {
     if (role == UserRole.fisherman) {
       return const [
-        BottomNavigationBarItem(
-          icon: Icon(Icons.home_outlined),
-          activeIcon: Icon(Icons.home),
+        NavigationDestination(
+          icon: Icon(Icons.storefront_outlined),
+          selectedIcon: Icon(Icons.storefront),
           label: 'Home',
         ),
-        BottomNavigationBarItem(
+        NavigationDestination(
           icon: Icon(Icons.list_alt_outlined),
-          activeIcon: Icon(Icons.list_alt),
+          selectedIcon: Icon(Icons.list_alt),
           label: 'My Records',
         ),
-        BottomNavigationBarItem(
+        NavigationDestination(
           icon: Icon(Icons.people_outline),
-          activeIcon: Icon(Icons.people),
+          selectedIcon: Icon(Icons.people),
           label: 'Buyers',
         ),
-        BottomNavigationBarItem(
+        NavigationDestination(
           icon: Icon(Icons.person_outline),
-          activeIcon: Icon(Icons.person),
+          selectedIcon: Icon(Icons.person),
           label: 'Profile',
         ),
       ];
     }
 
     return const [
-      BottomNavigationBarItem(
-        icon: Icon(Icons.home_outlined),
-        activeIcon: Icon(Icons.home),
+      NavigationDestination(
+        icon: Icon(Icons.storefront_outlined),
+        selectedIcon: Icon(Icons.storefront),
         label: 'Home',
       ),
-      BottomNavigationBarItem(
+      NavigationDestination(
         icon: Icon(Icons.receipt_long_outlined),
-        activeIcon: Icon(Icons.receipt_long),
+        selectedIcon: Icon(Icons.receipt_long),
         label: 'My Orders',
       ),
-      BottomNavigationBarItem(
+      NavigationDestination(
         icon: Icon(Icons.person_outline),
-        activeIcon: Icon(Icons.person),
+        selectedIcon: Icon(Icons.person),
         label: 'Profile',
       ),
     ];
@@ -321,9 +357,23 @@ class _AccountShellState extends State<AccountShell> {
         },
         child: Consumer<AccountNavigationController>(
           builder: (context, navigation, child) {
-            final keyboardOpen =
-                MediaQuery.viewInsetsOf(context).bottom > 0;
+            final c = context.fishColors;
+            final keyboardOpen = MediaQuery.viewInsetsOf(context).bottom > 0;
 
+            final wide =
+                widget.useNavigationRail &&
+                MediaQuery.sizeOf(context).width >= 900;
+            final content = NavigatorPopHandler<Object?>(
+              onPopWithResult: (result) {
+                _goBack();
+              },
+              child: Navigator(
+                key: _navigatorKey,
+                observers: [_routeObserver],
+                initialRoute: homeRoute,
+                onGenerateRoute: _generateRoute,
+              ),
+            );
             return PopScope(
               canPop: navigation.isHomeSelected,
               onPopInvokedWithResult: (didPop, result) {
@@ -335,45 +385,94 @@ class _AccountShellState extends State<AccountShell> {
               },
               child: Scaffold(
                 resizeToAvoidBottomInset: false,
-                body: NavigatorPopHandler<Object?>(
-                  onPopWithResult: (result) {
-                    _goBack();
-                  },
-                  child: Navigator(
-                    key: _navigatorKey,
-                    observers: [_routeObserver],
-                    initialRoute: homeRoute,
-                    onGenerateRoute: _generateRoute,
-                  ),
-                ),
-                bottomNavigationBar: keyboardOpen
-                    ? null
-                    : DecoratedBox(
-                        decoration: const BoxDecoration(
-                          border: Border(
-                            top: BorderSide(
-                              color: AppColors.border,
+                body: wide
+                    ? Row(
+                        children: [
+                          WorkspaceSidebar(
+                            collapsed: _collapsed,
+                            toggle: () =>
+                                setState(() => _collapsed = !_collapsed),
+                            index: navigation.selectedIndex,
+                            select: _selectTab,
+                            open: _openPage,
+                            route: _route,
+                          ),
+                          Expanded(
+                            child: DecoratedBox(
+                              decoration: WorkspaceAppearance.background(
+                                Theme.of(context).brightness ==
+                                    Brightness.light,
+                              ),
+                              child: Theme(
+                                data: Theme.of(context).copyWith(
+                                  scaffoldBackgroundColor: Colors.transparent,
+                                  pageTransitionsTheme: PageTransitionsTheme(
+                                    builders: {
+                                      for (final platform
+                                          in TargetPlatform.values)
+                                        platform: const _WorkspaceTransition(),
+                                    },
+                                  ),
+                                ),
+                                child: content,
+                              ),
                             ),
                           ),
-                        ),
-                        child: BottomNavigationBar(
-                          currentIndex: navigation.selectedIndex,
-                          onTap: (index) {
-                            _selectTab(index);
-                          },
-                          type: BottomNavigationBarType.fixed,
-                          backgroundColor: AppColors.background,
-                          selectedItemColor: AppColors.primary,
-                          unselectedItemColor: AppColors.textMuted,
-                          selectedFontSize: 12,
-                          unselectedFontSize: 12,
-                          selectedLabelStyle: const TextStyle(
-                            fontWeight: FontWeight.w600,
+                        ],
+                      )
+                    : DecoratedBox(
+                        decoration: WorkspaceAppearance.background(c.light),
+                        child: Theme(
+                          data: Theme.of(context).copyWith(
+                            scaffoldBackgroundColor: Colors.transparent,
                           ),
-                          showSelectedLabels: true,
-                          showUnselectedLabels: true,
-                          elevation: 0,
-                          items: _navigationItems(navigation.role),
+                          child: content,
+                        ),
+                      ),
+                bottomNavigationBar: wide || keyboardOpen
+                    ? null
+                    : DecoratedBox(
+                        decoration: BoxDecoration(
+                          border: Border(top: BorderSide(color: c.divider)),
+                          color: c.light
+                              ? Colors.white
+                              : const Color(0xff071a2a),
+                        ),
+                        child: NavigationBarTheme(
+                          data: NavigationBarThemeData(
+                            labelTextStyle: WidgetStateProperty.resolveWith((
+                              states,
+                            ) {
+                              final active = states.contains(
+                                WidgetState.selected,
+                              );
+                              return TextStyle(
+                                fontSize: 12,
+                                color: active ? c.primary : c.textSecondary,
+                                fontWeight: active
+                                    ? FontWeight.w700
+                                    : FontWeight.w500,
+                              );
+                            }),
+                            iconTheme: WidgetStateProperty.resolveWith(
+                              (states) => IconThemeData(
+                                size: 22,
+                                color: states.contains(WidgetState.selected)
+                                    ? c.onPrimary
+                                    : c.textSecondary,
+                              ),
+                            ),
+                          ),
+                          child: NavigationBar(
+                            height: 68,
+                            backgroundColor: Colors.transparent,
+                            surfaceTintColor: Colors.transparent,
+                            elevation: 0,
+                            indicatorColor: c.primary,
+                            selectedIndex: navigation.selectedIndex,
+                            onDestinationSelected: _selectTab,
+                            destinations: _navigationItems(navigation.role),
+                          ),
                         ),
                       ),
               ),
@@ -387,6 +486,15 @@ class _AccountShellState extends State<AccountShell> {
 
 /// Tracks routes without rebuilding during Navigator operations.
 class _AccountRouteObserver extends NavigatorObserver {
+  _AccountRouteObserver(this.changed);
+  final ValueChanged<String?> changed;
+  @override
+  void didChangeTop(Route<dynamic> topRoute, Route<dynamic>? previousTopRoute) {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (currentRoute == topRoute) changed(topRoute.settings.name);
+    });
+  }
+
   final List<Route<dynamic>> _routes = [];
 
   Route<dynamic>? get currentRoute {
@@ -396,41 +504,26 @@ class _AccountRouteObserver extends NavigatorObserver {
   bool get isAtRoot => _routes.length <= 1;
 
   @override
-  void didPush(
-    Route<dynamic> route,
-    Route<dynamic>? previousRoute,
-  ) {
+  void didPush(Route<dynamic> route, Route<dynamic>? previousRoute) {
     super.didPush(route, previousRoute);
     _routes.add(route);
   }
 
   @override
-  void didPop(
-    Route<dynamic> route,
-    Route<dynamic>? previousRoute,
-  ) {
+  void didPop(Route<dynamic> route, Route<dynamic>? previousRoute) {
     super.didPop(route, previousRoute);
     _routes.remove(route);
   }
 
   @override
-  void didRemove(
-    Route<dynamic> route,
-    Route<dynamic>? previousRoute,
-  ) {
+  void didRemove(Route<dynamic> route, Route<dynamic>? previousRoute) {
     super.didRemove(route, previousRoute);
     _routes.remove(route);
   }
 
   @override
-  void didReplace({
-    Route<dynamic>? newRoute,
-    Route<dynamic>? oldRoute,
-  }) {
-    super.didReplace(
-      newRoute: newRoute,
-      oldRoute: oldRoute,
-    );
+  void didReplace({Route<dynamic>? newRoute, Route<dynamic>? oldRoute}) {
+    super.didReplace(newRoute: newRoute, oldRoute: oldRoute);
 
     final index = oldRoute == null ? -1 : _routes.indexOf(oldRoute);
 
@@ -439,5 +532,30 @@ class _AccountRouteObserver extends NavigatorObserver {
     } else if (index != -1) {
       _routes.removeAt(index);
     }
+  }
+}
+
+class _WorkspaceTransition extends PageTransitionsBuilder {
+  const _WorkspaceTransition();
+  @override
+  Widget buildTransitions<T>(
+    PageRoute<T> route,
+    BuildContext context,
+    Animation<double> animation,
+    Animation<double> secondaryAnimation,
+    Widget child,
+  ) {
+    if (MediaQuery.disableAnimationsOf(context)) return child;
+    return DecoratedBox(
+      decoration: WorkspaceAppearance.background(
+        Theme.of(context).brightness == Brightness.light,
+      ),
+      child: FadeTransition(
+        opacity: animation.drive(
+          CurveTween(curve: const Interval(0, .65, curve: Curves.easeOutCubic)),
+        ),
+        child: child,
+      ),
+    );
   }
 }

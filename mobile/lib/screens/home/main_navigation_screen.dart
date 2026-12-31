@@ -1,3 +1,5 @@
+import '../../widgets/workspace_columns.dart';
+
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -16,6 +18,7 @@ class MainNavigationScreen extends StatefulWidget {
     required this.recordsBuilder,
     required this.buyersBuilder,
     this.onMessagesPressed,
+    this.onRecordSelected,
     this.onOrder,
     this.onMessage,
     this.onEdit,
@@ -27,6 +30,7 @@ class MainNavigationScreen extends StatefulWidget {
   final WidgetBuilder buyersBuilder;
 
   final VoidCallback? onMessagesPressed;
+  final ValueChanged<CatchListing>? onRecordSelected;
 
   final ValueChanged<CatchListing>? onOrder;
   final ValueChanged<CatchListing>? onMessage;
@@ -35,23 +39,17 @@ class MainNavigationScreen extends StatefulWidget {
   final ValueChanged<CatchListing>? onViewQuestions;
 
   @override
-  State<MainNavigationScreen> createState() =>
-      _MainNavigationScreenState();
+  State<MainNavigationScreen> createState() => _MainNavigationScreenState();
 }
 
 class _MainNavigationScreenState extends State<MainNavigationScreen> {
   void _openEditProfile() {
     Navigator.of(context).push<bool>(
-      MaterialPageRoute<bool>(
-        builder: (_) => const EditProfileScreen(),
-      ),
+      MaterialPageRoute<bool>(builder: (_) => const EditProfileScreen()),
     );
   }
 
-  Widget _section(
-    int index,
-    AccountNavigationController navigation,
-  ) {
+  Widget _section(int index, AccountNavigationController navigation) {
     if (!navigation.hasVisited(index)) {
       return const SizedBox.shrink();
     }
@@ -68,18 +66,18 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
         );
 
       case 1:
-        return Builder(
-          builder: widget.recordsBuilder,
-        );
+        return Builder(builder: widget.recordsBuilder);
 
       case 2:
-        return Builder(
-          builder: widget.buyersBuilder,
-        );
+        return Builder(builder: widget.buyersBuilder);
 
       case 3:
         return ProfileScreen(
           onEditProfile: _openEditProfile,
+          onRecordSelected: (listing) {
+            navigation.selectTab(1);
+            widget.onRecordSelected?.call(listing);
+          },
         );
 
       default:
@@ -89,10 +87,9 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final navigation =
-        context.watch<AccountNavigationController>();
+    final navigation = context.watch<AccountNavigationController>();
 
-    return IndexedStack(
+    return WorkspaceTabs(
       index: navigation.selectedIndex,
       children: [
         for (int index = 0; index < 4; index++)

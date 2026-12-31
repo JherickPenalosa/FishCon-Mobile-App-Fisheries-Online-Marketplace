@@ -1,3 +1,5 @@
+import '../../widgets/workspace_columns.dart';
+
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -31,26 +33,21 @@ class BuyerNavigationScreen extends StatefulWidget {
   final ValueChanged<CatchListing>? onViewQuestions;
 
   @override
-  State<BuyerNavigationScreen> createState() =>
-      _BuyerNavigationScreenState();
+  State<BuyerNavigationScreen> createState() => _BuyerNavigationScreenState();
 }
 
 class _BuyerNavigationScreenState extends State<BuyerNavigationScreen> {
   void _openOrderSummary(CatchListing listing) {
     Navigator.of(context).push<bool>(
       MaterialPageRoute<bool>(
-        builder: (_) => OrderSummaryScreen(
-          listingId: listing.id,
-        ),
+        builder: (_) => OrderSummaryScreen(listingId: listing.id),
       ),
     );
   }
 
   void _openEditProfile() {
     Navigator.of(context).push<bool>(
-      MaterialPageRoute<bool>(
-        builder: (_) => const EditProfileScreen(),
-      ),
+      MaterialPageRoute<bool>(builder: (_) => const EditProfileScreen()),
     );
   }
 
@@ -61,9 +58,7 @@ class _BuyerNavigationScreenState extends State<BuyerNavigationScreen> {
           return CatchDetailsScreen(
             listingId: listing.id,
             resolveFisherman: (fishermanId) {
-              return detailsContext
-                  .read<AuthProvider>()
-                  .userById(fishermanId);
+              return detailsContext.read<AuthProvider>().userById(fishermanId);
             },
             onOrder: _openOrderSummary,
             onMessage: widget.onMessageFisherman,
@@ -77,17 +72,13 @@ class _BuyerNavigationScreenState extends State<BuyerNavigationScreen> {
   void _openMyBuyerRequests() {
     Navigator.of(context).push<void>(
       MaterialPageRoute<void>(
-        builder: (_) => MyBuyerRequestsScreen(
-          onCatchSelected: _openAttachedCatch,
-        ),
+        builder: (_) =>
+            MyBuyerRequestsScreen(onCatchSelected: _openAttachedCatch),
       ),
     );
   }
 
-  Widget _section(
-    int index,
-    AccountNavigationController navigation,
-  ) {
+  Widget _section(int index, AccountNavigationController navigation) {
     if (!navigation.hasVisited(index)) {
       return const SizedBox.shrink();
     }
@@ -120,10 +111,9 @@ class _BuyerNavigationScreenState extends State<BuyerNavigationScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final navigation =
-        context.watch<AccountNavigationController>();
+    final navigation = context.watch<AccountNavigationController>();
 
-    return IndexedStack(
+    return WorkspaceTabs(
       index: navigation.selectedIndex,
       children: [
         for (int index = 0; index < 3; index++)
