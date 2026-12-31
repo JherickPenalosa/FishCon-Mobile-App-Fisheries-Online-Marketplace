@@ -1,3 +1,8 @@
+import '../../widgets/activity_strip.dart';
+import '../../widgets/harbor_banner.dart';
+import '../../widgets/workspace_columns.dart';
+import '../../widgets/record_card.dart';
+
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -26,150 +31,29 @@ class MyRecordsScreen extends StatefulWidget {
 
 class _MyRecordsScreenState extends State<MyRecordsScreen> {
   bool _showAll = false;
-
-  String _number(double value) {
-    return value
-        .toStringAsFixed(2)
-        .replaceFirst(RegExp(r'\.?0+$'), '');
-  }
-
-  String _postedDate(DateTime value) {
-    final date = value.toLocal();
-
-    return '${date.day}/${date.month}/${date.year}';
-  }
-
-  Color _statusColor(CatchAvailability availability) {
-    return switch (availability) {
-      CatchAvailability.available => AppColors.success,
-      CatchAvailability.fullyReserved => AppColors.warning,
-      CatchAvailability.soldOut => AppColors.textSecondary,
-      CatchAvailability.unavailable => AppColors.error,
-    };
-  }
-
-  Widget _recordCard(CatchListing listing) {
-    return Padding(
-      key: ValueKey(listing.id),
-      padding: const EdgeInsets.only(bottom: 12),
-      child: Material(
-        color: AppColors.surface,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(14),
-          side: const BorderSide(
-            color: AppColors.border,
-          ),
-        ),
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          onTap: () => widget.onCatchSelected(listing),
-          child: Padding(
-            padding: const EdgeInsets.all(16),
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Container(
-                  width: 48,
-                  height: 48,
-                  decoration: BoxDecoration(
-                    color: AppColors.selectedBackground,
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  child: const Icon(
-                    Icons.set_meal_outlined,
-                    color: AppColors.primary,
-                    size: 28,
-                  ),
-                ),
-                const SizedBox(width: 14),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        listing.fishName,
-                        style: const TextStyle(
-                          fontSize: 18,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                      const SizedBox(height: 6),
-                      Text(
-                        '₱${_number(listing.pricePerKg)}/kg',
-                        style: const TextStyle(
-                          color: AppColors.primary,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                      const SizedBox(height: 5),
-                      Text(
-                        '${_number(listing.availableQuantityKg)} '
-                        'kg available',
-                        style: const TextStyle(
-                          color: AppColors.textSecondary,
-                          fontSize: 13,
-                        ),
-                      ),
-                      const SizedBox(height: 8),
-                      Text(
-                        listing.availability.label,
-                        style: TextStyle(
-                          color: _statusColor(listing.availability),
-                          fontSize: 12,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                      const SizedBox(height: 5),
-                      Text(
-                        'Posted ${_postedDate(listing.postedAt)}',
-                        style: const TextStyle(
-                          color: AppColors.textMuted,
-                          fontSize: 12,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                const Padding(
-                  padding: EdgeInsets.only(top: 12),
-                  child: Icon(
-                    Icons.chevron_right,
-                    color: AppColors.textSecondary,
-                    size: 20,
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
+  CatchAvailability? _status;
 
   Widget _emptyState() {
     return Container(
       padding: const EdgeInsets.all(24),
       decoration: BoxDecoration(
-        color: AppColors.surface,
+        color: context.fishColors.surface,
         borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: AppColors.border),
+        border: Border.all(color: context.fishColors.border),
       ),
-      child: const Column(
+      child: Column(
         children: [
           Text(
             'No catch posts yet',
             textAlign: TextAlign.center,
-            style: TextStyle(
-              fontSize: 20,
-              fontWeight: FontWeight.w600,
-            ),
+            style: TextStyle(fontSize: 20, fontWeight: FontWeight.w600),
           ),
           SizedBox(height: 10),
           Text(
             'Choose Add New Catch to publish your first listing.',
             textAlign: TextAlign.center,
             style: TextStyle(
-              color: AppColors.textSecondary,
+              color: context.fishColors.textSecondary,
               height: 1.5,
             ),
           ),
@@ -188,22 +72,31 @@ class _MyRecordsScreenState extends State<MyRecordsScreen> {
 
     if (!user.isFisherman) {
       return const Scaffold(
-        body: Center(
-          child: Text('Catch records are for fisherman accounts.'),
-        ),
+        body: Center(child: Text('Catch records are for fisherman accounts.')),
       );
     }
 
-    final records = context
-        .watch<CatchesProvider>()
-        .listingsFor(user.id);
+    final records = context.watch<CatchesProvider>().listingsFor(user.id);
 
-    final visibleRecords = _showAll
+    final available = records.where(
+      (listing) => listing.availability == CatchAvailability.available,
+    );
+    final stock = available.fold<double>(
+      0,
+      (total, item) => total + item.availableQuantityKg,
+    );
+    final desktop = WorkspaceColumns.desktop(context);
+    final filtered = _status != null;
+    final visibleRecords = filtered
+        ? records.where((item) => item.availability == _status).toList()
+        : _showAll
         ? records
         : records.take(3).toList();
-
+    String weight(double Function(CatchListing item) amount) =>
+        '${formatCatchNumber(records.fold<double>(0, (total, item) => total + amount(item)))} kg';
     return Scaffold(
       appBar: FishConAppBar(
+        title: 'My Records',
         onSettingsPressed: () {
           AccountShell.openSettings(context);
         },
@@ -214,109 +107,137 @@ class _MyRecordsScreenState extends State<MyRecordsScreen> {
       body: SafeArea(
         child: Center(
           child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 600),
+            constraints: BoxConstraints(maxWidth: desktop ? 1180 : 600),
             child: ListView(
               padding: const EdgeInsets.all(20),
               children: [
-                const Text(
-                  'My Records',
-                  style: TextStyle(
-                    fontSize: 26,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-                const SizedBox(height: 8),
-                Text(
-                  'Maayong adlaw, ${user.firstName}!',
-                  style: const TextStyle(
-                    color: AppColors.textSecondary,
-                    fontSize: 16,
-                    height: 1.5,
-                  ),
-                ),
-                const SizedBox(height: 24),
-                Container(
-                  padding: const EdgeInsets.all(20),
-                  decoration: BoxDecoration(
-                    color: AppColors.surface,
-                    borderRadius: BorderRadius.circular(16),
-                    border: Border.all(color: AppColors.border),
-                  ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      const Text(
-                        'Ready to sell your catch?',
-                        style: TextStyle(
-                          fontSize: 18,
-                          fontWeight: FontWeight.w600,
-                        ),
+                HarborBanner(
+                  heading: 'Your catch log',
+                  description:
+                      '${formatCatchNumber(stock)} kg available across ${available.length} active ${available.length == 1 ? 'listing' : 'listings'}',
+                  symbol: Icons.inventory_2_outlined,
+                  actions: [
+                    if (widget.onOrderRequestsPressed != null)
+                      OutlinedButton.icon(
+                        onPressed: widget.onOrderRequestsPressed,
+                        icon: const Icon(Icons.receipt_long_outlined),
+                        label: Text(desktop ? 'Order Requests' : 'Orders'),
                       ),
-                      const SizedBox(height: 8),
-                      const Text(
-                        'Add the fish details, price, and pickup '
-                        'location to publish a listing.',
-                        style: TextStyle(
-                          color: AppColors.textSecondary,
-                          height: 1.5,
-                        ),
-                      ),
-                      const SizedBox(height: 16),
-                      ElevatedButton(
-                        onPressed: widget.onAddCatch,
-                        child: const Text('Add New Catch'),
-                      ),
-                    ],
-                  ),
+                    FilledButton.icon(
+                      onPressed: widget.onAddCatch,
+                      icon: const Icon(Icons.add),
+                      label: Text(desktop ? 'Add New Catch' : 'Add catch'),
+                    ),
+                  ],
                 ),
-                if (widget.onOrderRequestsPressed != null) ...[
-                  const SizedBox(height: 16),
-                  OutlinedButton(
-                    onPressed: widget.onOrderRequestsPressed,
-                    child: const Text('Order Requests'),
+                ActivityStrip([
+                  (
+                    Icons.set_meal_outlined,
+                    'Available',
+                    '${formatCatchNumber(stock)} kg',
                   ),
-                ],
-                const SizedBox(height: 28),
+                  (
+                    Icons.pending_actions,
+                    'Reserved',
+                    weight((item) => item.reservedQuantityKg),
+                  ),
+                  (
+                    Icons.task_alt,
+                    'Sold',
+                    weight((item) => item.soldQuantityKg),
+                  ),
+                  (
+                    Icons.inventory_2_outlined,
+                    'Catch posts',
+                    records.length.toString(),
+                  ),
+                ]),
+                const SizedBox(height: 16),
+
                 Wrap(
                   alignment: WrapAlignment.spaceBetween,
                   crossAxisAlignment: WrapCrossAlignment.center,
                   spacing: 12,
                   children: [
                     Text(
-                      _showAll ? 'All Catch Posts' : 'Recent Records',
+                      filtered
+                          ? desktop
+                                ? 'Filtered records'
+                                : _status!.label
+                          : _showAll
+                          ? 'All Catch Posts'
+                          : 'Recent Records',
                       style: const TextStyle(
                         fontSize: 19,
                         fontWeight: FontWeight.w600,
                       ),
                     ),
-                    if (records.length > 3)
+                    PopupMenuButton<CatchAvailability>(
+                      tooltip: 'Filter records by status',
+                      onSelected: (status) => setState(() => _status = status),
+                      itemBuilder: (_) => [
+                        for (final status in CatchAvailability.values)
+                          PopupMenuItem(
+                            value: status,
+                            child: Text(status.label),
+                          ),
+                      ],
+                      child: !desktop
+                          ? SizedBox.square(
+                              dimension: 44,
+                              child: Icon(
+                                Icons.filter_list,
+                                color: context.fishColors.primary,
+                              ),
+                            )
+                          : Padding(
+                              padding: const EdgeInsets.all(10),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  const Icon(Icons.filter_list, size: 18),
+                                  const SizedBox(width: 8),
+                                  Text(_status?.label ?? 'All statuses'),
+                                  const Icon(Icons.expand_more, size: 18),
+                                ],
+                              ),
+                            ),
+                    ),
+                    if (filtered)
+                      TextButton(
+                        onPressed: () => setState(() => _status = null),
+                        child: const Text('Clear filter'),
+                      )
+                    else if (records.length > 3)
                       TextButton(
                         onPressed: () {
                           setState(() {
                             _showAll = !_showAll;
                           });
                         },
-                        child: Text(
-                          _showAll ? 'Show Recent' : 'View All',
-                        ),
+                        child: Text(_showAll ? 'Show Recent' : 'View All'),
                       ),
                   ],
                 ),
                 const SizedBox(height: 8),
-                Text(
-                  '${records.length} '
-                  '${records.length == 1 ? 'catch post' : 'catch posts'}',
-                  style: const TextStyle(
-                    color: AppColors.textMuted,
-                    fontSize: 13,
-                  ),
-                ),
-                const SizedBox(height: 16),
-                if (records.isEmpty)
+                if (filtered && visibleRecords.isEmpty)
+                  const Text(
+                    'No catches with this status. Choose another status or clear the filter.',
+                  )
+                else if (records.isEmpty)
                   _emptyState()
                 else
-                  for (final listing in visibleRecords)
-                    _recordCard(listing),
+                  WorkspaceColumns(
+                    allowThree: visibleRecords.length == 3,
+                    children: [
+                      for (final listing in visibleRecords)
+                        RecordCard(
+                          key: ValueKey(listing.id),
+                          listing: listing,
+                          onTap: () => widget.onCatchSelected(listing),
+                        ),
+                    ],
+                  ),
               ],
             ),
           ),

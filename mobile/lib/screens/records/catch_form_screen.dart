@@ -1,3 +1,8 @@
+import '../../widgets/confirm_action.dart';
+import '../../widgets/harbor_banner.dart';
+import '../../widgets/marketplace_form.dart';
+import '../../widgets/workspace_columns.dart';
+
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -12,10 +17,7 @@ import '../../widgets/catch_photo.dart';
 import '../../widgets/fishcon_app_bar.dart';
 
 class CatchFormScreen extends StatefulWidget {
-  const CatchFormScreen({
-    super.key,
-    this.listingId,
-  });
+  const CatchFormScreen({super.key, this.listingId});
 
   /// Leave empty to publish a new catch.
   /// Supply an existing listing ID to edit it.
@@ -52,18 +54,22 @@ class _CatchFormScreenState extends State<CatchFormScreen> {
   bool get _editing => widget.listingId != null;
 
   List<TextEditingController> get _controllers => [
-        _fishController,
-        _quantityController,
-        _priceController,
-        _pickupController,
-        _cityController,
-        _barangayController,
-        _notesController,
-      ];
+    _fishController,
+    _quantityController,
+    _priceController,
+    _pickupController,
+    _cityController,
+    _barangayController,
+    _notesController,
+  ];
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
+    AccountShell.registerFormGuard(
+      context,
+      () async => mounted && !_busy && await _canLeave(),
+    );
 
     if (_initialized) {
       return;
@@ -79,9 +85,9 @@ class _CatchFormScreenState extends State<CatchFormScreen> {
     }
 
     if (_editing) {
-      final listing = context
-          .read<CatchesProvider>()
-          .listingById(widget.listingId!);
+      final listing = context.read<CatchesProvider>().listingById(
+        widget.listingId!,
+      );
 
       if (listing == null) {
         _loadError = 'This catch listing is no longer available.';
@@ -125,9 +131,7 @@ class _CatchFormScreenState extends State<CatchFormScreen> {
   }
 
   String _number(double value) {
-    return value
-        .toStringAsFixed(2)
-        .replaceFirst(RegExp(r'\.?0+$'), '');
+    return value.toStringAsFixed(2).replaceFirst(RegExp(r'\.?0+$'), '');
   }
 
   String _dateLabel(DateTime value) {
@@ -172,28 +176,9 @@ class _CatchFormScreenState extends State<CatchFormScreen> {
 
     _confirmingExit = true;
 
-    final discard = await showDialog<bool>(
-      context: context,
-      builder: (dialogContext) {
-        return AlertDialog(
-          title: const Text('Discard changes?'),
-          content: const Text('Your changes have not been saved.'),
-          actions: [
-            TextButton(
-              onPressed: () {
-                Navigator.of(dialogContext).pop(false);
-              },
-              child: const Text('Keep Editing'),
-            ),
-            TextButton(
-              onPressed: () {
-                Navigator.of(dialogContext).pop(true);
-              },
-              child: const Text('Discard Changes'),
-            ),
-          ],
-        );
-      },
+    final discard = await confirmDiscard(
+      context,
+      'Your changes have not been saved.',
     );
 
     _confirmingExit = false;
@@ -326,7 +311,7 @@ class _CatchFormScreenState extends State<CatchFormScreen> {
   }
 
   Future<void> _save() async {
-    if (_busy || !_formKey.currentState!.validate()) {
+    if (_busy || !MarketplaceForm.validate(_formKey)) {
       return;
     }
 
@@ -440,14 +425,15 @@ class _CatchFormScreenState extends State<CatchFormScreen> {
     return Padding(
       padding: const EdgeInsets.only(bottom: 20),
       child: TextFormField(
+        autovalidateMode: AutovalidateMode.onUserInteraction,
         controller: controller,
         enabled: !_busy,
         maxLines: maxLines,
         keyboardType: numeric
             ? const TextInputType.numberWithOptions(decimal: true)
             : maxLines > 1
-                ? TextInputType.multiline
-                : TextInputType.text,
+            ? TextInputType.multiline
+            : TextInputType.text,
         textCapitalization: numeric
             ? TextCapitalization.none
             : TextCapitalization.sentences,
@@ -458,8 +444,7 @@ class _CatchFormScreenState extends State<CatchFormScreen> {
         validator: numeric
             ? _validateAmount
             : (value) {
-                if (!optional &&
-                    (value == null || value.trim().isEmpty)) {
+                if (!optional && (value == null || value.trim().isEmpty)) {
                   return 'This field is required.';
                 }
 
@@ -475,17 +460,14 @@ class _CatchFormScreenState extends State<CatchFormScreen> {
       children: [
         const Text(
           'Catch Photos',
-          style: TextStyle(
-            fontSize: 16,
-            fontWeight: FontWeight.w600,
-          ),
+          style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
         ),
         const SizedBox(height: 6),
         Text(
           'Optional · ${_photos.length}/'
           '${CatchPhotoService.maxPhotos} photos',
-          style: const TextStyle(
-            color: AppColors.textSecondary,
+          style: TextStyle(
+            color: context.fishColors.textSecondary,
             fontSize: 13,
           ),
         ),
@@ -537,20 +519,12 @@ class _CatchFormScreenState extends State<CatchFormScreen> {
             ],
           ),
         ],
-        if (_photos.length < CatchPhotoService.maxPhotos) ...[
-          const SizedBox(height: 12),
-          OutlinedButton(
-            onPressed: _busy ? null : _selectPhotos,
-            child: Text(
-              _photos.isEmpty ? 'Add Photos' : 'Add More Photos',
-            ),
-          ),
-        ] else ...[
+        if (_photos.length >= CatchPhotoService.maxPhotos) ...[
           const SizedBox(height: 10),
-          const Text(
+          Text(
             'Remove a photo if you want to replace it.',
             style: TextStyle(
-              color: AppColors.textSecondary,
+              color: context.fishColors.textSecondary,
               fontSize: 13,
             ),
           ),
@@ -564,7 +538,8 @@ class _CatchFormScreenState extends State<CatchFormScreen> {
   Widget build(BuildContext context) {
     final user = context.watch<AuthProvider>().currentUser;
 
-    final confirmDiscard = user != null &&
+    final confirmDiscard =
+        user != null &&
         context
             .watch<SettingsProvider>()
             .settingsFor(user.id)
@@ -604,146 +579,180 @@ class _CatchFormScreenState extends State<CatchFormScreen> {
           },
         ),
         body: SafeArea(
-          child: Center(
+          child: Align(
+            alignment: Alignment.topCenter,
             child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 600),
+              constraints: BoxConstraints(
+                maxWidth: WorkspaceColumns.desktop(context) ? 1180 : 600,
+              ),
               child: _loadError != null
                   ? Padding(
                       padding: const EdgeInsets.all(24),
-                      child: Text(
-                        _loadError!,
-                        textAlign: TextAlign.center,
-                      ),
+                      child: Text(_loadError!, textAlign: TextAlign.center),
                     )
-                  : Form(
-                      key: _formKey,
-                      child: ListView(
-                        keyboardDismissBehavior:
-                            ScrollViewKeyboardDismissBehavior.onDrag,
-                        padding: const EdgeInsets.all(20),
-                        children: [
-                          const Text(
-                            'Catch Information',
-                            style: TextStyle(
-                              fontSize: 22,
-                              fontWeight: FontWeight.w700,
-                            ),
-                          ),
-                          const SizedBox(height: 20),
-                          _field(
-                            controller: _fishController,
-                            label: 'Fish name / type',
-                          ),
-                          _field(
-                            controller: _quantityController,
-                            label: 'Total quantity (kg)',
-                            numeric: true,
-                          ),
-                          _field(
-                            controller: _priceController,
-                            label: 'Price per kg (₱)',
-                            numeric: true,
-                          ),
-                          _field(
-                            controller: _pickupController,
-                            label: 'Pickup / landing location',
-                          ),
-                          _field(
-                            controller: _cityController,
-                            label: 'City / Municipality',
-                          ),
-                          _field(
-                            controller: _barangayController,
-                            label: 'Barangay',
-                          ),
-                          const Text(
-                            'Arrival Status',
-                            style: TextStyle(
-                              fontSize: 16,
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                          const SizedBox(height: 12),
-                          Wrap(
-                            spacing: 10,
-                            runSpacing: 8,
-                            children: [
-                              for (final status
-                                  in CatchArrivalStatus.values)
-                                ChoiceChip(
-                                  label: Text(status.label),
-                                  selected: _arrivalStatus == status,
-                                  onSelected: _busy
-                                      ? null
-                                      : (_) {
-                                          if (_arrivalStatus == status) {
-                                            return;
-                                          }
-
-                                          setState(() {
-                                            _arrivalStatus = status;
-                                            final now = DateTime.now();
-
-                                            _arrivalAt = status ==
-                                                    CatchArrivalStatus.expected
-                                                ? now.add(
-                                                    const Duration(hours: 1),
-                                                  )
-                                                : now;
-
-                                            _dirty = true;
-                                            _saveError = null;
-                                          });
-                                        },
-                                ),
-                            ],
-                          ),
-                          const SizedBox(height: 12),
-                          OutlinedButton(
-                            onPressed: _busy ? null : _pickDate,
-                            child: Text(
-                              '$dateType date: ${_dateLabel(_arrivalAt)}',
-                            ),
-                          ),
-                          const SizedBox(height: 10),
-                          OutlinedButton(
-                            onPressed: _busy ? null : _pickTime,
-                            child: Text(
-                              'Arrival time: ${_timeLabel(_arrivalAt)}',
-                            ),
-                          ),
-                          const SizedBox(height: 24),
-                          _photosSection(),
-                          _field(
-                            controller: _notesController,
-                            label: 'Description / Notes (optional)',
-                            optional: true,
-                            maxLines: 4,
-                          ),
-                          if (_saveError != null) ...[
-                            Semantics(
-                              liveRegion: true,
-                              child: Text(
-                                _saveError!,
-                                style: const TextStyle(
-                                  color: AppColors.error,
-                                  height: 1.5,
-                                ),
+                  : MarketplaceForm(
+                      formKey: _formKey,
+                      banner: HarborBanner(
+                        heading: _editing
+                            ? 'Update your listing'
+                            : 'List your catch for sale',
+                        description: _fishController.text.trim().isEmpty
+                            ? 'Set a price per kilogram and tell buyers when and where to collect their fish.'
+                            : [
+                                _fishController.text.trim(),
+                                _arrivalStatus.label,
+                                _dateLabel(_arrivalAt),
+                                _timeLabel(_arrivalAt),
+                              ].join('  /  '),
+                        symbol: Icons.set_meal_rounded,
+                        actions: [
+                          if (_photos.length < CatchPhotoService.maxPhotos)
+                            FilledButton.icon(
+                              onPressed: _busy ? null : _selectPhotos,
+                              icon: const Icon(
+                                Icons.add_a_photo_outlined,
+                                size: 18,
+                              ),
+                              label: Text(
+                                _photos.isEmpty
+                                    ? 'Add photos'
+                                    : 'Add more photos',
                               ),
                             ),
-                            const SizedBox(height: 16),
-                          ],
-                          ElevatedButton(
-                            onPressed: _busy ? null : _save,
-                            child: Text(
-                              _editing
-                                  ? 'Save Changes'
-                                  : 'Publish Catch',
-                            ),
-                          ),
-                          const SizedBox(height: 20),
                         ],
                       ),
+                      firstTitle: 'Catch and pricing',
+                      firstIcon: Icons.set_meal_outlined,
+                      first: [
+                        _field(
+                          controller: _fishController,
+                          label: 'Fish name / type',
+                        ),
+                        _field(
+                          controller: _quantityController,
+                          label: 'Total quantity (kg)',
+                          numeric: true,
+                        ),
+                        _field(
+                          controller: _priceController,
+                          label: 'Price per kg (₱)',
+                          numeric: true,
+                        ),
+
+                        _photosSection(),
+                        _field(
+                          controller: _notesController,
+                          label: 'Description / Notes (optional)',
+                          optional: true,
+                          maxLines: 4,
+                        ),
+
+                        QuantityEstimate(
+                          label: 'Value of the full catch',
+                          emptyHint:
+                              'Enter quantity and price to see the total.',
+                          quantity:
+                              _validateAmount(_quantityController.text) == null
+                              ? _quantityController.text.trim()
+                              : '',
+                          price: _validateAmount(_priceController.text) == null
+                              ? _priceController.text.trim()
+                              : '',
+                        ),
+                      ],
+                      secondTitle: 'Pickup and arrival',
+                      secondIcon: Icons.anchor_outlined,
+                      second: [
+                        _field(
+                          controller: _pickupController,
+                          label: 'Pickup / landing location',
+                        ),
+                        _field(
+                          controller: _cityController,
+                          label: 'City / Municipality',
+                        ),
+                        _field(
+                          controller: _barangayController,
+                          label: 'Barangay',
+                        ),
+                        const Text(
+                          'Arrival Status',
+                          style: TextStyle(
+                            fontSize: 16,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                        const SizedBox(height: 12),
+                        Wrap(
+                          spacing: 10,
+                          runSpacing: 8,
+                          children: [
+                            for (final status in CatchArrivalStatus.values)
+                              ChoiceChip(
+                                label: Text(status.label),
+                                selected: _arrivalStatus == status,
+                                onSelected: _busy
+                                    ? null
+                                    : (_) {
+                                        if (_arrivalStatus == status) {
+                                          return;
+                                        }
+
+                                        setState(() {
+                                          _arrivalStatus = status;
+                                          final now = DateTime.now();
+
+                                          _arrivalAt =
+                                              status ==
+                                                  CatchArrivalStatus.expected
+                                              ? now.add(
+                                                  const Duration(hours: 1),
+                                                )
+                                              : now;
+
+                                          _dirty = true;
+                                          _saveError = null;
+                                        });
+                                      },
+                              ),
+                          ],
+                        ),
+                        const SizedBox(height: 12),
+                        OutlinedButton(
+                          onPressed: _busy ? null : _pickDate,
+                          child: Text(
+                            '$dateType date: ${_dateLabel(_arrivalAt)}',
+                          ),
+                        ),
+                        const SizedBox(height: 10),
+                        OutlinedButton(
+                          onPressed: _busy ? null : _pickTime,
+                          child: Text(
+                            'Arrival time: ${_timeLabel(_arrivalAt)}',
+                          ),
+                        ),
+                        const SizedBox(height: 24),
+
+                        if (_saveError != null) ...[
+                          Semantics(
+                            liveRegion: true,
+                            child: Text(
+                              _saveError!,
+                              style: TextStyle(
+                                color: context.fishColors.error,
+                                height: 1.5,
+                              ),
+                            ),
+                          ),
+                          const SizedBox(height: 16),
+                        ],
+                        ElevatedButton(
+                          onPressed: _busy ? null : _save,
+                          child: Text(
+                            _editing ? 'Save Changes' : 'Publish Catch',
+                          ),
+                        ),
+                      ],
                     ),
             ),
           ),
