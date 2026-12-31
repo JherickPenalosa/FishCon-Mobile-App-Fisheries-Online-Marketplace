@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
+import 'package:mobile/providers/auth_provider.dart' as shared;
+import 'package:mobile/repositories/repository.dart';
 
-import '../data/sample_users.dart';
 import '../models/app_user.dart';
 
 /// Simulates authentication for the frontend prototype.
@@ -8,21 +9,24 @@ import '../models/app_user.dart';
 /// Starts with the sample fisherman and buyer accounts. Accounts and passwords
 /// are held in memory only. Logging out keeps all accounts; a browser refresh
 /// or app restart removes newly registered accounts and reloads the samples.
-class AuthProvider extends ChangeNotifier {
-  final List<AppUser> _users = SampleUsers.createWorkingCopy();
+class AuthProvider extends ChangeNotifier implements shared.AuthProvider {
+  AuthProvider({required this._users});
+  final Repository<AppUser> _users;
 
   String? _currentUserId;
-  int _nextAccountNumber = 1;
 
+  @override
   AppUser? get currentUser {
     final userId = _currentUserId;
     return userId == null ? null : userById(userId);
   }
 
+  @override
   bool get isLoggedIn => currentUser != null;
 
   /// Returns buyers registered in the same city and barangay.
   /// Includes both sample and newly registered accounts.
+  @override
   List<AppUser> buyersInLocation({
     required String city,
     required String barangay,
@@ -38,7 +42,7 @@ class AuthProvider extends ChangeNotifier {
     }
 
     return List<AppUser>.unmodifiable(
-      _users.where(
+      _users.values.where(
         (user) =>
             user.isBuyer &&
             normalizeLocation(user.city) == normalizedCity &&
@@ -47,15 +51,8 @@ class AuthProvider extends ChangeNotifier {
     );
   }
 
-  AppUser? userById(String userId) {
-    for (final user in _users) {
-      if (user.id == userId) {
-        return user;
-      }
-    }
-
-    return null;
-  }
+  @override
+  AppUser? userById(String userId) => _users.find(userId);
 
   /// Converts common Philippine mobile formats to the local 09 format.
   ///
@@ -75,9 +72,7 @@ class AuthProvider extends ChangeNotifier {
   }
 
   static bool isValidContactNumber(String value) {
-    return RegExp(r'^09\d{9}$').hasMatch(
-      normalizeContactNumber(value),
-    );
+    return RegExp(r'^09\d{9}$').hasMatch(normalizeContactNumber(value));
   }
 
   static String normalizeEmail(String value) {
@@ -85,9 +80,8 @@ class AuthProvider extends ChangeNotifier {
   }
 
   static bool isValidEmail(String value) {
-    return RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$').hasMatch(
-      normalizeEmail(value),
-    );
+    return RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$')
+        .hasMatch(normalizeEmail(value));
   }
 
   /// Returns null when valid. An empty email is allowed.
@@ -134,11 +128,12 @@ class AuthProvider extends ChangeNotifier {
   /// Creates an account without automatically logging the user in.
   ///
   /// Returns null on success, or an error message on failure.
+  @override
   String? register({
     required UserRole role,
     required String firstName,
     required String lastName,
-    required DateTime birthDate,
+    DateTime? birthDate,
     required String city,
     required String barangay,
     required String contactNumber,
@@ -161,6 +156,7 @@ class AuthProvider extends ChangeNotifier {
       return 'Enter your last name.';
     }
 
+    if (birthDate == null) return "Enter your birth date.";
     final birthDateError = validateBirthDate(birthDate);
     if (birthDateError != null) {
       return birthDateError;
@@ -196,31 +192,26 @@ class AuthProvider extends ChangeNotifier {
     final normalizedContact = normalizeContactNumber(contactNumber);
     final normalizedEmail = normalizeEmail(email);
 
-    if (_users.any((user) => user.contactNumber == normalizedContact)) {
+    if (_users.values.any((user) => user.contactNumber == normalizedContact)) {
       return 'This contact number already has an account.';
     }
 
     if (normalizedEmail.isNotEmpty &&
-        _users.any(
+        _users.values.any(
           (user) =>
-              user.hasEmail &&
-              normalizeEmail(user.email) == normalizedEmail,
+              user.hasEmail && normalizeEmail(user.email) == normalizedEmail,
         )) {
       return 'This email address already has an account.';
     }
 
     final account = AppUser(
-      id: 'web_user_${_nextAccountNumber++}',
+      id: _users.nextId(),
       role: role,
       firstName: firstName.trim(),
       middleName: middleName.trim(),
       lastName: lastName.trim(),
       suffix: suffix.trim(),
-      birthDate: DateTime(
-        birthDate.year,
-        birthDate.month,
-        birthDate.day,
-      ),
+      birthDate: DateTime(birthDate.year, birthDate.month, birthDate.day),
       city: city.trim(),
       barangay: barangay.trim(),
       addressLine: addressLine.trim(),
@@ -238,22 +229,28 @@ class AuthProvider extends ChangeNotifier {
   /// The expected ID protects against submitting a form from another session.
   /// Returns null on success, or an error message on failure.
   /// Changing login identifiers requires the existing account password.
+  @override
   String? updateProfile({
-    required String expectedUserId,
+    String? expectedUserId,
     required String firstName,
     required String lastName,
-    required DateTime birthDate,
+    DateTime? birthDate,
     required String city,
     required String barangay,
     required String contactNumber,
     String middleName = '',
     String suffix = '',
-    String addressLine = '',
+    String? addressLine,
+    String? introduction,
+    String? businessName,
+    String? usualPickupLocation,
+    String? photoPath,
     String email = '',
     String currentPassword = '',
   }) {
     final current = currentUser;
-    if (current == null || current.id != expectedUserId) {
+    if (current == null ||
+        (expectedUserId != null && current.id != expectedUserId)) {
       return 'Your account has changed. Reopen your profile and try again.';
     }
 
@@ -264,6 +261,7 @@ class AuthProvider extends ChangeNotifier {
       return 'Enter your last name.';
     }
 
+    birthDate ??= current.birthDate;
     final birthDateError = validateBirthDate(birthDate);
     if (birthDateError != null) {
       return birthDateError;
@@ -291,10 +289,10 @@ class AuthProvider extends ChangeNotifier {
         normalizedEmail != normalizeEmail(current.email);
 
     if (loginIdentifiersChanged && currentPassword != current.password) {
-      return 'Enter your current password to change your contact number or email.';
+      return 'Use Account Details on your profile to change your contact number or email with your current password.';
     }
 
-    if (_users.any(
+    if (_users.values.any(
       (user) =>
           user.id != current.id &&
           normalizeContactNumber(user.contactNumber) == normalizedContact,
@@ -302,7 +300,7 @@ class AuthProvider extends ChangeNotifier {
       return 'This contact number already has an account.';
     }
     if (normalizedEmail.isNotEmpty &&
-        _users.any(
+        _users.values.any(
           (user) =>
               user.id != current.id &&
               user.hasEmail &&
@@ -311,24 +309,25 @@ class AuthProvider extends ChangeNotifier {
       return 'This email address already has an account.';
     }
 
-    final index = _users.indexWhere((user) => user.id == current.id);
-    if (index == -1) {
-      return 'Your account could not be found.';
-    }
-
     // Keep the stable account ID, role and password. Historical listing,
     // reservation and comment snapshots are not rewritten by profile edits.
-    _users[index] = current.copyWith(
-      firstName: firstName.trim(),
-      middleName: middleName.trim(),
-      lastName: lastName.trim(),
-      suffix: suffix.trim(),
-      birthDate: DateTime(birthDate.year, birthDate.month, birthDate.day),
-      city: city.trim(),
-      barangay: barangay.trim(),
-      addressLine: addressLine.trim(),
-      contactNumber: normalizedContact,
-      email: normalizedEmail,
+    _users.update(
+      current.copyWith(
+        firstName: firstName.trim(),
+        middleName: middleName.trim(),
+        lastName: lastName.trim(),
+        suffix: suffix.trim(),
+        birthDate: DateTime(birthDate.year, birthDate.month, birthDate.day),
+        city: city.trim(),
+        barangay: barangay.trim(),
+        addressLine: addressLine?.trim(),
+        photoPath: photoPath,
+        introduction: introduction?.trim(),
+        businessName: businessName?.trim(),
+        usualPickupLocation: usualPickupLocation?.trim(),
+        contactNumber: normalizedContact,
+        email: normalizedEmail,
+      ),
     );
 
     notifyListeners();
@@ -338,6 +337,7 @@ class AuthProvider extends ChangeNotifier {
   /// Changes the authenticated account's password within this demo session.
   /// Returns null on success, or a validation error on failure.
   /// Passwords are compared exactly, consistent with registration and login.
+  @override
   String? changePassword({
     required String expectedUserId,
     required String currentPassword,
@@ -367,13 +367,8 @@ class AuthProvider extends ChangeNotifier {
       return 'New passwords do not match.';
     }
 
-    final index = _users.indexWhere((user) => user.id == current.id);
-    if (index == -1) {
-      return 'Your account could not be found.';
-    }
-
     // Preserve the account ID, role and all other profile information.
-    _users[index] = current.copyWith(password: newPassword);
+    _users.update(current.copyWith(password: newPassword));
 
     notifyListeners();
     return null;
@@ -383,15 +378,17 @@ class AuthProvider extends ChangeNotifier {
   ///
   /// Passwords are compared exactly, without trimming or changing their case.
   /// Returns null on success, or an error message on failure.
+  @override
   String? login({
-    required String identifier,
+    String identifier = '',
+    String? contactNumber,
     required String password,
   }) {
     if (isLoggedIn) {
       return 'You are already logged in.';
     }
 
-    final cleanedIdentifier = identifier.trim();
+    final cleanedIdentifier = (contactNumber ?? identifier).trim();
 
     if (cleanedIdentifier.isEmpty) {
       return 'Enter your email address or contact number.';
@@ -413,10 +410,9 @@ class AuthProvider extends ChangeNotifier {
         ? normalizeEmail(cleanedIdentifier)
         : normalizeContactNumber(cleanedIdentifier);
 
-    for (final user in _users) {
+    for (final user in _users.values) {
       final identifierMatches = usesEmail
-          ? user.hasEmail &&
-              normalizeEmail(user.email) == normalizedIdentifier
+          ? user.hasEmail && normalizeEmail(user.email) == normalizedIdentifier
           : user.contactNumber == normalizedIdentifier;
 
       if (identifierMatches && user.password == password) {
@@ -430,6 +426,7 @@ class AuthProvider extends ChangeNotifier {
   }
 
   /// Ends the login session without removing registered accounts.
+  @override
   void logout() {
     if (_currentUserId == null) {
       return;
