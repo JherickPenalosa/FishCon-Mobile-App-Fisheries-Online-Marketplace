@@ -4,22 +4,27 @@ import 'package:provider/provider.dart';
 import '../../constants/app_colors.dart';
 import '../../models/app_user.dart';
 import '../../providers/auth_provider.dart';
-import '../../widgets/fishcon_brand.dart';
 
 class RegisterScreen extends StatefulWidget {
   const RegisterScreen({
     super.key,
     required this.onLogin,
+    required this.step,
+    required this.onStep,
+    required this.onCreated,
   });
 
   final VoidCallback onLogin;
+  final int step;
+  final ValueChanged<int> onStep;
+  final ValueChanged<String> onCreated;
 
   @override
   State<RegisterScreen> createState() => _RegisterScreenState();
 }
 
 class _RegisterScreenState extends State<RegisterScreen> {
-  final _formKey = GlobalKey<FormState>();
+  final _forms = List.generate(4, (_) => GlobalKey<FormState>());
 
   final _firstNameController = TextEditingController();
   final _middleNameController = TextEditingController();
@@ -70,7 +75,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
     String? Function(String?)? validator,
   }) {
     return Padding(
-      padding: const EdgeInsets.only(bottom: 20),
+      padding: const EdgeInsets.only(bottom: 16),
       child: TextFormField(
         controller: controller,
         keyboardType: keyboardType,
@@ -83,10 +88,10 @@ class _RegisterScreenState extends State<RegisterScreen> {
           helperText: helperText,
           helperMaxLines: 2,
         ),
-        validator: validator ??
+        validator:
+            validator ??
             (value) {
-              if (requiredField &&
-                  (value == null || value.trim().isEmpty)) {
+              if (requiredField && (value == null || value.trim().isEmpty)) {
                 return 'Enter your ${label.toLowerCase()}.';
               }
 
@@ -96,85 +101,85 @@ class _RegisterScreenState extends State<RegisterScreen> {
     );
   }
 
-  Widget _roleSelector() {
-    return FormField<UserRole>(
-      validator: (value) {
-        if (value == null) {
-          return 'Choose Fisherman or Buyer.';
-        }
-
-        return null;
-      },
-      builder: (field) {
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const Text(
-              'I am a…',
-              style: TextStyle(
-                fontSize: 16,
-                fontWeight: FontWeight.w600,
-              ),
-            ),
-            const SizedBox(height: 12),
-            Row(
-              children: [
-                for (final role in UserRole.values) ...[
-                  if (role == UserRole.buyer)
-                    const SizedBox(width: 12),
-                  Expanded(
-                    child: Semantics(
-                      selected: field.value == role,
-                      child: OutlinedButton(
-                        onPressed: () {
-                          _selectedRole = role;
-                          field.didChange(role);
-                          _clearError();
-                        },
-                        style: OutlinedButton.styleFrom(
-                          backgroundColor: field.value == role
-                              ? AppColors.selectedBackground
-                              : AppColors.surface,
-                          foregroundColor: field.value == role
-                              ? AppColors.primary
-                              : AppColors.textPrimary,
-                          side: BorderSide(
-                            color: field.value == role
-                                ? AppColors.primary
-                                : AppColors.border,
-                          ),
-                        ),
-                        child: Text(role.label),
-                      ),
+  Widget _roleSelector() => FormField<UserRole>(
+    initialValue: _selectedRole,
+    validator: (v) => v == null ? 'Choose Fisherman or Buyer.' : null,
+    builder: (field) {
+      final c = context.fishColors;
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          for (final role in UserRole.values)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 12),
+              child: Semantics(
+                selected: field.value == role,
+                child: OutlinedButton(
+                  style: OutlinedButton.styleFrom(
+                    padding: const EdgeInsets.all(16),
+                    backgroundColor: field.value == role
+                        ? c.selectedBackground
+                        : c.surface,
+                    side: BorderSide(
+                      color: field.value == role ? c.primary : c.border,
                     ),
                   ),
-                ],
-              ],
-            ),
-            const SizedBox(height: 8),
-            const Text(
-              'Fishermen publish catches. Buyers browse and order fish.',
-              style: TextStyle(
-                color: AppColors.textSecondary,
-                fontSize: 13,
-                height: 1.5,
-              ),
-            ),
-            if (field.hasError) ...[
-              const SizedBox(height: 8),
-              Text(
-                field.errorText!,
-                style: const TextStyle(
-                  color: AppColors.error,
-                  fontSize: 12,
+                  onPressed: () {
+                    _selectedRole = role;
+                    field.didChange(role);
+                  },
+                  child: Row(
+                    children: [
+                      Icon(
+                        role == UserRole.fisherman
+                            ? Icons.sailing_outlined
+                            : Icons.shopping_basket_outlined,
+                        color: c.primary,
+                      ),
+                      const SizedBox(width: 14),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              role.label,
+                              style: TextStyle(
+                                color: c.textPrimary,
+                                fontWeight: FontWeight.bold,
+                                fontSize: 17,
+                              ),
+                            ),
+                            const SizedBox(height: 5),
+                            Text(
+                              role == UserRole.fisherman
+                                  ? 'List my catch and manage orders.'
+                                  : 'Find local fish and request pickup.',
+                              style: TextStyle(
+                                color: c.textSecondary,
+                                fontSize: 14,
+                                height: 1.35,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      Icon(
+                        field.value == role
+                            ? Icons.check_circle
+                            : Icons.radio_button_unchecked,
+                        color: c.primary,
+                      ),
+                    ],
+                  ),
                 ),
               ),
-            ],
-          ],
-        );
-      },
-    );
-  }
+            ),
+          if (field.hasError)
+            Text(field.errorText!, style: TextStyle(color: c.error)),
+        ],
+      );
+    },
+  );
 
   Future<void> _register() async {
     if (_submitting) {
@@ -183,28 +188,32 @@ class _RegisterScreenState extends State<RegisterScreen> {
 
     _clearError();
 
-    if (!_formKey.currentState!.validate()) {
+    if (!_forms[widget.step].currentState!.validate()) {
       return;
     }
 
     FocusScope.of(context).unfocus();
 
+    if (widget.step < 3) {
+      widget.onStep(widget.step + 1);
+      return;
+    }
     setState(() {
       _submitting = true;
     });
 
     final error = context.read<AuthProvider>().register(
-          role: _selectedRole!,
-          firstName: _firstNameController.text,
-          middleName: _middleNameController.text,
-          lastName: _lastNameController.text,
-          suffix: _suffixController.text,
-          contactNumber: _contactController.text,
-          city: _cityController.text,
-          barangay: _barangayController.text,
-          password: _passwordController.text,
-          confirmPassword: _confirmPasswordController.text,
-        );
+      role: _selectedRole!,
+      firstName: _firstNameController.text,
+      middleName: _middleNameController.text,
+      lastName: _lastNameController.text,
+      suffix: _suffixController.text,
+      contactNumber: _contactController.text,
+      city: _cityController.text,
+      barangay: _barangayController.text,
+      password: _passwordController.text,
+      confirmPassword: _confirmPasswordController.text,
+    );
 
     if (error != null) {
       setState(() {
@@ -246,221 +255,255 @@ class _RegisterScreenState extends State<RegisterScreen> {
       _submitting = false;
     });
 
-    widget.onLogin();
+    widget.onCreated(_contactController.text);
   }
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(
-        leading: IconButton(
-          tooltip: 'Back to Login',
-          onPressed: _submitting ? null : widget.onLogin,
-          icon: const Icon(Icons.arrow_back),
+    final c = context.fishColors;
+    final step = widget.step;
+    const titles = [
+      'Choose your role',
+      'Your name',
+      'Your location',
+      'Login details',
+    ];
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Wrap(
+          alignment: WrapAlignment.spaceBetween,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: [
+            Text(
+              'Join FishCon',
+              style: TextStyle(
+                fontSize: 24,
+                fontWeight: FontWeight.bold,
+                color: c.textPrimary,
+              ),
+            ),
+            Text(
+              'Step ${step + 1} of 4',
+              style: TextStyle(color: c.primary, fontWeight: FontWeight.bold),
+            ),
+          ],
         ),
-        title: const Text('Create Account'),
-      ),
-      body: SafeArea(
-        child: Center(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 488),
-            child: SingleChildScrollView(
-              keyboardDismissBehavior:
-                  ScrollViewKeyboardDismissBehavior.onDrag,
-              padding: const EdgeInsets.all(24),
-              child: Form(
-                key: _formKey,
-                autovalidateMode: AutovalidateMode.onUserInteraction,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    const FishConBrand(fontSize: 34),
-                    const SizedBox(height: 28),
-                    const Text(
-                      'Join your local fish market.',
-                      textAlign: TextAlign.center,
-                      style: TextStyle(
-                        color: AppColors.textSecondary,
-                        fontSize: 16,
-                      ),
-                    ),
-                    const SizedBox(height: 28),
-                    _roleSelector(),
-                    const SizedBox(height: 24),
-                    _textField(
-                      controller: _firstNameController,
-                      label: 'First name',
-                      capitalization: TextCapitalization.words,
-                    ),
-                    _textField(
-                      controller: _middleNameController,
-                      label: 'Middle name (optional)',
-                      helperText:
-                          'Your middle initial is generated automatically.',
-                      requiredField: false,
-                      capitalization: TextCapitalization.words,
-                    ),
-                    _textField(
-                      controller: _lastNameController,
-                      label: 'Last name',
-                      capitalization: TextCapitalization.words,
-                    ),
-                    _textField(
-                      controller: _suffixController,
-                      label: 'Suffix (optional)',
-                      hint: 'Jr., Sr., III',
-                      requiredField: false,
-                      capitalization: TextCapitalization.words,
-                    ),
-                    _textField(
-                      controller: _contactController,
-                      label: 'Contact number',
-                      hint: '09123456789',
-                      keyboardType: TextInputType.phone,
-                      validator: (value) {
-                        if (value == null ||
-                            !AuthProvider.isValidContactNumber(value)) {
-                          return 'Enter a valid mobile number.';
-                        }
-
-                        return null;
-                      },
-                    ),
-                    _textField(
-                      controller: _cityController,
-                      label: 'City / Municipality',
-                      hint: 'Cabadbaran City',
-                      capitalization: TextCapitalization.words,
-                    ),
-                    _textField(
-                      controller: _barangayController,
-                      label: 'Barangay',
-                      hint: 'Barangay 9',
-                      capitalization: TextCapitalization.words,
-                    ),
-                    TextFormField(
-                      controller: _passwordController,
-                      obscureText: _hidePassword,
-                      autocorrect: false,
-                      enableSuggestions: false,
-                      textInputAction: TextInputAction.next,
-                      onChanged: (_) {
-                        _clearError();
-                        setState(() {});
-                      },
-                      decoration: InputDecoration(
-                        labelText: 'Password',
-                        helperText: 'Use at least 8 characters.',
-                        suffixIcon: IconButton(
-                          tooltip: _hidePassword
-                              ? 'Show password'
-                              : 'Hide password',
-                          onPressed: () {
-                            setState(() {
-                              _hidePassword = !_hidePassword;
-                            });
-                          },
-                          icon: Icon(
-                            _hidePassword
-                                ? Icons.visibility_off_outlined
-                                : Icons.visibility_outlined,
-                          ),
-                        ),
-                      ),
-                      validator: (value) {
-                        if (value == null ||
-                            value.trim().isEmpty ||
-                            value.length < 8) {
-                          return 'Use at least 8 characters.';
-                        }
-
-                        return null;
-                      },
-                    ),
-                    const SizedBox(height: 20),
-                    TextFormField(
-                      controller: _confirmPasswordController,
-                      obscureText: _hideConfirmPassword,
-                      autocorrect: false,
-                      enableSuggestions: false,
-                      textInputAction: TextInputAction.done,
-                      onChanged: (_) => _clearError(),
-                      onFieldSubmitted: (_) => _register(),
-                      decoration: InputDecoration(
-                        labelText: 'Confirm password',
-                        suffixIcon: IconButton(
-                          tooltip: _hideConfirmPassword
-                              ? 'Show password'
-                              : 'Hide password',
-                          onPressed: () {
-                            setState(() {
-                              _hideConfirmPassword =
-                                  !_hideConfirmPassword;
-                            });
-                          },
-                          icon: Icon(
-                            _hideConfirmPassword
-                                ? Icons.visibility_off_outlined
-                                : Icons.visibility_outlined,
-                          ),
-                        ),
-                      ),
-                      validator: (value) {
-                        if (value == null || value.isEmpty) {
-                          return 'Confirm your password.';
-                        }
-
-                        if (value != _passwordController.text) {
-                          return 'Passwords do not match.';
-                        }
-
-                        return null;
-                      },
-                    ),
-                    if (_registrationError != null) ...[
-                      const SizedBox(height: 16),
-                      Semantics(
-                        liveRegion: true,
-                        child: Text(
-                          _registrationError!,
-                          style: const TextStyle(
-                            color: AppColors.error,
-                            height: 1.5,
-                          ),
-                        ),
-                      ),
-                    ],
-                    const SizedBox(height: 28),
-                    ElevatedButton(
-                      onPressed: _submitting ? null : _register,
-                      child: const Text('Create Account'),
-                    ),
-                    const SizedBox(height: 16),
-                    Wrap(
-                      alignment: WrapAlignment.center,
-                      crossAxisAlignment: WrapCrossAlignment.center,
-                      spacing: 4,
-                      children: [
-                        const Text(
-                          'Already have an account?',
-                          style: TextStyle(
-                            color: AppColors.textSecondary,
-                          ),
-                        ),
-                        TextButton(
-                          onPressed:
-                              _submitting ? null : widget.onLogin,
-                          child: const Text('Log In'),
-                        ),
-                      ],
-                    ),
-                  ],
+        const SizedBox(height: 14),
+        Row(
+          children: [
+            for (int i = 0; i < 4; i++)
+              Expanded(
+                child: Container(
+                  height: 5,
+                  margin: EdgeInsets.only(right: i == 3 ? 0 : 6),
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(5),
+                    color: i <= step ? c.primary : c.divider,
+                  ),
                 ),
               ),
+          ],
+        ),
+        const SizedBox(height: 20),
+        TweenAnimationBuilder<double>(
+          key: ValueKey(step),
+          duration: Duration(
+            milliseconds: MediaQuery.disableAnimationsOf(context) ? 0 : 220,
+          ),
+          tween: Tween(begin: 0, end: 1),
+          builder: (_, v, child) => Transform.translate(
+            offset: Offset(18 * (1 - v), 0),
+            child: Opacity(opacity: v, child: child),
+          ),
+          child: Form(
+            key: _forms[step],
+            autovalidateMode: AutovalidateMode.onUserInteraction,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Semantics(
+                  liveRegion: true,
+                  child: Text(
+                    titles[step],
+                    style: TextStyle(
+                      color: c.primary,
+                      fontSize: 17,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 16),
+                if (step == 0) _roleSelector(),
+                if (step == 1) ...[
+                  _textField(
+                    controller: _firstNameController,
+                    label: 'First name',
+                    capitalization: TextCapitalization.words,
+                  ),
+                  _textField(
+                    controller: _lastNameController,
+                    label: 'Last name',
+                    capitalization: TextCapitalization.words,
+                  ),
+                  _textField(
+                    controller: _middleNameController,
+                    label: 'Middle name (optional)',
+                    helperText:
+                        'Your middle initial is generated automatically.',
+                    requiredField: false,
+                    capitalization: TextCapitalization.words,
+                  ),
+                  _textField(
+                    controller: _suffixController,
+                    label: 'Suffix (optional)',
+                    hint: 'Jr., Sr., III',
+                    requiredField: false,
+                    capitalization: TextCapitalization.words,
+                  ),
+                ],
+                if (step == 2) ...[
+                  _textField(
+                    controller: _cityController,
+                    label: 'City / Municipality',
+                    hint: 'Cabadbaran City',
+                    capitalization: TextCapitalization.words,
+                  ),
+                  _textField(
+                    controller: _barangayController,
+                    label: 'Barangay',
+                    hint: 'Barangay 9',
+                    capitalization: TextCapitalization.words,
+                  ),
+                ],
+                if (step == 3) ...[
+                  _textField(
+                    controller: _contactController,
+                    label: 'Contact number',
+                    hint: '09123456789',
+                    keyboardType: TextInputType.phone,
+                    validator: (value) {
+                      if (value == null ||
+                          !AuthProvider.isValidContactNumber(value)) {
+                        return 'Enter a valid mobile number.';
+                      }
+
+                      return null;
+                    },
+                  ),
+                  TextFormField(
+                    controller: _passwordController,
+                    obscureText: _hidePassword,
+                    autocorrect: false,
+                    enableSuggestions: false,
+                    textInputAction: TextInputAction.next,
+                    onChanged: (_) {
+                      _clearError();
+                      setState(() {});
+                    },
+                    decoration: InputDecoration(
+                      labelText: 'Password',
+                      helperText: 'Use at least 8 characters.',
+                      suffixIcon: IconButton(
+                        tooltip: _hidePassword
+                            ? 'Show password'
+                            : 'Hide password',
+                        onPressed: () {
+                          setState(() {
+                            _hidePassword = !_hidePassword;
+                          });
+                        },
+                        icon: Icon(
+                          _hidePassword
+                              ? Icons.visibility_off_outlined
+                              : Icons.visibility_outlined,
+                        ),
+                      ),
+                    ),
+                    validator: (value) {
+                      if (value == null ||
+                          value.trim().isEmpty ||
+                          value.length < 8) {
+                        return 'Use at least 8 characters.';
+                      }
+
+                      return null;
+                    },
+                  ),
+                  const SizedBox(height: 20),
+                  TextFormField(
+                    controller: _confirmPasswordController,
+                    obscureText: _hideConfirmPassword,
+                    autocorrect: false,
+                    enableSuggestions: false,
+                    textInputAction: TextInputAction.done,
+                    onChanged: (_) => _clearError(),
+                    onFieldSubmitted: (_) => _register(),
+                    decoration: InputDecoration(
+                      labelText: 'Confirm password',
+                      suffixIcon: IconButton(
+                        tooltip: _hideConfirmPassword
+                            ? 'Show password'
+                            : 'Hide password',
+                        onPressed: () {
+                          setState(() {
+                            _hideConfirmPassword = !_hideConfirmPassword;
+                          });
+                        },
+                        icon: Icon(
+                          _hideConfirmPassword
+                              ? Icons.visibility_off_outlined
+                              : Icons.visibility_outlined,
+                        ),
+                      ),
+                    ),
+                    validator: (value) {
+                      if (value == null || value.isEmpty) {
+                        return 'Confirm your password.';
+                      }
+
+                      if (value != _passwordController.text) {
+                        return 'Passwords do not match.';
+                      }
+
+                      return null;
+                    },
+                  ),
+
+                  if (_registrationError != null)
+                    Semantics(
+                      liveRegion: true,
+                      child: Text(
+                        _registrationError!,
+                        style: TextStyle(color: c.error),
+                      ),
+                    ),
+                ],
+              ],
             ),
           ),
         ),
-      ),
+        const SizedBox(height: 16),
+        ElevatedButton.icon(
+          onPressed: _submitting ? null : _register,
+          iconAlignment: IconAlignment.end,
+          icon: Icon(
+            step == 3 ? Icons.check : Icons.arrow_forward_rounded,
+            size: 18,
+          ),
+          label: Text(step == 3 ? 'Create Account' : 'Next'),
+        ),
+        if (step > 0)
+          TextButton(
+            onPressed: () => widget.onStep(step - 1),
+            child: const Text('Back'),
+          )
+        else
+          TextButton(
+            onPressed: widget.onLogin,
+            child: const Text('Already have an account? Log In'),
+          ),
+      ],
     );
   }
 }

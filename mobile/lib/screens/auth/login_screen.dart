@@ -3,275 +3,170 @@ import 'package:provider/provider.dart';
 
 import '../../constants/app_colors.dart';
 import '../../providers/auth_provider.dart';
-import '../../widgets/fishcon_brand.dart';
 
 class LoginScreen extends StatefulWidget {
   const LoginScreen({
     super.key,
+    required this.initialNumber,
+    required this.recover,
+    required this.onRecovery,
     required this.onCreateAccount,
   });
-
+  final String initialNumber;
+  final bool recover;
+  final ValueChanged<bool> onRecovery;
   final VoidCallback onCreateAccount;
-
   @override
   State<LoginScreen> createState() => _LoginScreenState();
 }
 
 class _LoginScreenState extends State<LoginScreen> {
-  final _formKey = GlobalKey<FormState>();
-  final _contactController = TextEditingController();
-  final _passwordController = TextEditingController();
-
-  bool _hidePassword = true;
-  String? _loginError;
+  final _form = GlobalKey<FormState>();
+  late final _phone = TextEditingController(text: widget.initialNumber);
+  final _password = TextEditingController();
+  bool _hidden = true;
+  bool _preview = false;
+  String? _error;
+  @override
+  void didUpdateWidget(LoginScreen old) {
+    super.didUpdateWidget(old);
+    if (old.recover != widget.recover) {
+      _error = null;
+      _preview = false;
+      _hidden = true;
+      _password.clear();
+    }
+  }
 
   @override
   void dispose() {
-    _contactController.dispose();
-    _passwordController.dispose();
+    _phone.dispose();
+    _password.dispose();
     super.dispose();
   }
 
-  void _clearLoginError(String _) {
-    if (_loginError != null) {
-      setState(() {
-        _loginError = null;
-      });
-    }
-  }
-
-  InputDecoration _fieldDecoration({
-    required String label,
-    String? hint,
-    Widget? suffixIcon,
-  }) {
-    final hasLoginError = _loginError != null;
-
-    return InputDecoration(
-      labelText: label,
-      hintText: hint,
-      suffixIcon: suffixIcon,
-      enabledBorder: hasLoginError
-          ? OutlineInputBorder(
-              borderRadius: BorderRadius.circular(14),
-              borderSide: const BorderSide(
-                color: AppColors.error,
-              ),
-            )
-          : null,
-      focusedBorder: hasLoginError
-          ? OutlineInputBorder(
-              borderRadius: BorderRadius.circular(14),
-              borderSide: const BorderSide(
-                color: AppColors.error,
-                width: 2,
-              ),
-            )
-          : null,
-    );
-  }
-
-  void _login() {
-    setState(() {
-      _loginError = null;
-    });
-
-    if (!_formKey.currentState!.validate()) {
+  void _submit() {
+    if (!_form.currentState!.validate()) return;
+    FocusScope.of(context).unfocus();
+    if (widget.recover) {
+      setState(() => _preview = true);
       return;
     }
-
-    FocusScope.of(context).unfocus();
-
     final error = context.read<AuthProvider>().login(
-          contactNumber: _contactController.text,
-          password: _passwordController.text,
-        );
-
-    if (error != null && mounted) {
-      setState(() {
-        _loginError = error;
-      });
-    }
-
-    // Successful login updates AuthProvider.
-    // The app's authentication gate will display the correct role's home.
+      contactNumber: _phone.text,
+      password: _password.text,
+    );
+    if (error != null) setState(() => _error = error);
   }
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      body: Container(
-        width: double.infinity,
-        height: double.infinity,
-        decoration: const BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-            colors: [
-              AppColors.headerStart,
-              AppColors.headerEnd,
-              AppColors.background,
-            ],
-            stops: [0, 0.35, 0.75],
-          ),
-        ),
-        child: SafeArea(
-          child: Center(
-            child: SingleChildScrollView(
-              keyboardDismissBehavior:
-                  ScrollViewKeyboardDismissBehavior.onDrag,
-              padding: const EdgeInsets.symmetric(
-                horizontal: 24,
-                vertical: 32,
-              ),
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 440),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    const FishConBrand(),
-                    const SizedBox(height: 40),
-                    const Text(
-                      'Welcome back',
-                      style: TextStyle(
-                        fontSize: 28,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                    const SizedBox(height: 8),
-                    const Text(
-                      'Log in to your account.',
-                      style: TextStyle(
-                        color: AppColors.textSecondary,
-                        fontSize: 16,
-                        height: 1.5,
-                      ),
-                    ),
-                    const SizedBox(height: 28),
-                    Form(
-                      key: _formKey,
-                      autovalidateMode:
-                          AutovalidateMode.onUserInteraction,
-                      child: AutofillGroup(
-                        child: Column(
-                          crossAxisAlignment:
-                              CrossAxisAlignment.stretch,
-                          children: [
-                            TextFormField(
-                              controller: _contactController,
-                              keyboardType: TextInputType.phone,
-                              textInputAction: TextInputAction.next,
-                              autofillHints: const [
-                                AutofillHints.username,
-                              ],
-                              autocorrect: false,
-                              onChanged: _clearLoginError,
-                              decoration: _fieldDecoration(
-                                label: 'Contact number',
-                                hint: '09123456789',
-                              ),
-                              validator: (value) {
-                                if (value == null ||
-                                    value.trim().isEmpty) {
-                                  return 'Enter your contact number.';
-                                }
-
-                                if (!AuthProvider
-                                    .isValidContactNumber(value)) {
-                                  return 'Enter a valid mobile number.';
-                                }
-
-                                return null;
-                              },
-                            ),
-                            const SizedBox(height: 20),
-                            TextFormField(
-                              controller: _passwordController,
-                              obscureText: _hidePassword,
-                              keyboardType:
-                                  TextInputType.visiblePassword,
-                              textInputAction: TextInputAction.done,
-                              autofillHints: const [
-                                AutofillHints.password,
-                              ],
-                              autocorrect: false,
-                              enableSuggestions: false,
-                              onChanged: _clearLoginError,
-                              onFieldSubmitted: (_) => _login(),
-                              decoration: _fieldDecoration(
-                                label: 'Password',
-                                suffixIcon: IconButton(
-                                  tooltip: _hidePassword
-                                      ? 'Show password'
-                                      : 'Hide password',
-                                  onPressed: () {
-                                    setState(() {
-                                      _hidePassword = !_hidePassword;
-                                    });
-                                  },
-                                  icon: Icon(
-                                    _hidePassword
-                                        ? Icons.visibility_off_outlined
-                                        : Icons.visibility_outlined,
-                                  ),
-                                ),
-                              ),
-                              validator: (value) {
-                                if (value == null || value.isEmpty) {
-                                  return 'Enter your password.';
-                                }
-
-                                return null;
-                              },
-                            ),
-                            if (_loginError != null) ...[
-                              const SizedBox(height: 16),
-                              Semantics(
-                                liveRegion: true,
-                                child: Text(
-                                  _loginError!,
-                                  style: const TextStyle(
-                                    color: AppColors.error,
-                                    fontSize: 14,
-                                    height: 1.5,
-                                  ),
-                                ),
-                              ),
-                            ],
-                            const SizedBox(height: 28),
-                            ElevatedButton(
-                              onPressed: _login,
-                              child: const Text('Log In'),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: 24),
-                    Wrap(
-                      alignment: WrapAlignment.center,
-                      crossAxisAlignment: WrapCrossAlignment.center,
-                      spacing: 4,
-                      children: [
-                        const Text(
-                          'New to FishCon?',
-                          style: TextStyle(
-                            color: AppColors.textSecondary,
-                          ),
-                        ),
-                        TextButton(
-                          onPressed: widget.onCreateAccount,
-                          child: const Text('Create an account'),
-                        ),
-                      ],
-                    ),
-                  ],
-                ),
-              ),
+    final c = context.fishColors;
+    final recover = widget.recover;
+    return Form(
+      key: _form,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(
+            recover
+                ? (_preview ? 'Recovery preview' : 'Forgot password?')
+                : 'Welcome back',
+            style: TextStyle(
+              fontSize: 26,
+              fontWeight: FontWeight.bold,
+              color: c.textPrimary,
             ),
           ),
-        ),
+          const SizedBox(height: 8),
+          Semantics(
+            liveRegion: true,
+            child: Text(
+              recover
+                  ? (_preview
+                        ? 'A matching account would receive reset instructions by SMS. This demo sent no message and your password is unchanged.'
+                        : 'Enter your registered mobile number to preview recovery. No SMS will be sent.')
+                  : 'Log in to your FishCon account.',
+              style: TextStyle(color: c.textSecondary, height: 1.45),
+            ),
+          ),
+          const SizedBox(height: 22),
+          if (!_preview) ...[
+            TextFormField(
+              controller: _phone,
+              keyboardType: TextInputType.phone,
+              autofillHints: const [AutofillHints.telephoneNumber],
+              textInputAction: recover
+                  ? TextInputAction.done
+                  : TextInputAction.next,
+              onFieldSubmitted: recover ? (_) => _submit() : null,
+              onChanged: (_) => setState(() => _error = null),
+              decoration: const InputDecoration(
+                labelText: 'Contact number',
+                hintText: '09123456789',
+                prefixIcon: Icon(Icons.phone_outlined),
+                errorMaxLines: 2,
+              ),
+              validator: (v) => AuthProvider.isValidContactNumber(v ?? '')
+                  ? null
+                  : 'Enter a valid mobile number.',
+            ),
+            const SizedBox(height: 18),
+            if (!recover) ...[
+              TextFormField(
+                controller: _password,
+                obscureText: _hidden,
+                autocorrect: false,
+                enableSuggestions: false,
+                autofillHints: const [AutofillHints.password],
+                textInputAction: TextInputAction.done,
+                onFieldSubmitted: (_) => _submit(),
+                onChanged: (_) => setState(() => _error = null),
+                validator: (v) =>
+                    (v ?? '').isEmpty ? 'Enter your password.' : null,
+                decoration: InputDecoration(
+                  labelText: 'Password',
+                  prefixIcon: const Icon(Icons.lock_outline),
+                  suffixIcon: IconButton(
+                    tooltip: _hidden ? 'Show password' : 'Hide password',
+                    onPressed: () => setState(() => _hidden = !_hidden),
+                    icon: Icon(
+                      _hidden
+                          ? Icons.visibility_outlined
+                          : Icons.visibility_off_outlined,
+                    ),
+                  ),
+                ),
+              ),
+              Align(
+                alignment: Alignment.centerRight,
+                child: TextButton(
+                  onPressed: () => widget.onRecovery(true),
+                  child: const Text('Forgot password?'),
+                ),
+              ),
+              if (_error != null)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 12),
+                  child: Semantics(
+                    liveRegion: true,
+                    child: Text(_error!, style: TextStyle(color: c.error)),
+                  ),
+                ),
+            ],
+            ElevatedButton(
+              onPressed: _submit,
+              child: Text(recover ? 'Preview recovery' : 'Log In'),
+            ),
+          ],
+          const SizedBox(height: 10),
+          TextButton(
+            onPressed: recover
+                ? () => widget.onRecovery(false)
+                : widget.onCreateAccount,
+            child: Text(recover ? 'Back to login' : 'Create an account'),
+          ),
+        ],
       ),
     );
   }

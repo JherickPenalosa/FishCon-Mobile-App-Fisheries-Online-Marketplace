@@ -11,10 +11,12 @@ import '../screens/auth/auth_screen.dart';
 class AuthGate extends StatelessWidget {
   const AuthGate({
     super.key,
+    this.signedOutBuilder,
     required this.fishermanBuilder,
     required this.buyerBuilder,
   });
 
+  final WidgetBuilder? signedOutBuilder;
   final WidgetBuilder fishermanBuilder;
   final WidgetBuilder buyerBuilder;
 
@@ -23,9 +25,8 @@ class AuthGate extends StatelessWidget {
     final user = context.watch<AuthProvider>().currentUser;
 
     if (user == null) {
-      return const AuthScreen(
-        key: ValueKey('authentication'),
-      );
+      return signedOutBuilder?.call(context) ??
+          const AuthScreen(key: ValueKey('authentication'));
     }
 
     final destinationBuilder = switch (user.role) {
@@ -36,9 +37,7 @@ class AuthGate extends StatelessWidget {
     return KeyedSubtree(
       // A different account receives its own screen state.
       key: ValueKey('account_${user.id}'),
-      child: Builder(
-        builder: destinationBuilder,
-      ),
+      child: Builder(builder: destinationBuilder),
     );
   }
 }
