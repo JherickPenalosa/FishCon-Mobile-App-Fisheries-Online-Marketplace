@@ -33,19 +33,15 @@ class FishConBrand extends StatelessWidget {
           label: 'FishCon',
           excludeSemantics: true,
           child: Text.rich(
-            const TextSpan(
+            TextSpan(
               children: [
                 TextSpan(
                   text: 'Fish',
-                  style: TextStyle(
-                    color: AppColors.textPrimary,
-                  ),
+                  style: TextStyle(color: context.fishColors.textPrimary),
                 ),
                 TextSpan(
                   text: 'Con',
-                  style: TextStyle(
-                    color: AppColors.primary,
-                  ),
+                  style: TextStyle(color: context.fishColors.primary),
                 ),
               ],
             ),
@@ -68,7 +64,7 @@ class FishConBrand extends StatelessWidget {
               fontFamily: 'Roboto',
               fontSize: taglineFontSize,
               fontWeight: FontWeight.w400,
-              color: AppColors.textSecondary,
+              color: context.fishColors.textSecondary,
               height: 1.5,
             ),
           ),
