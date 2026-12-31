@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-/// Shared colors for FishCon's fixed dark theme.
+/// Base colors for dark surfaces and brand artwork.
 class AppColors {
   AppColors._();
 
@@ -38,4 +38,43 @@ class AppColors {
   // Disabled controls.
   static const Color disabledBackground = Color(0xFF343434);
   static const Color disabledForeground = Color(0xFF929BA8);
+}
+
+extension FishConPalette on BuildContext {
+  WorkspaceColors get fishColors => WorkspaceColors(
+    Theme.of(this).brightness == Brightness.light,
+    Theme.of(this).colorScheme,
+  );
+}
+
+class WorkspaceColors {
+  const WorkspaceColors(this.light, [this.scheme]);
+  final ColorScheme? scheme;
+  final bool light;
+  Color get background =>
+      light ? const Color(0xffeef6fa) : AppColors.background;
+  Color get surface =>
+      light ? const Color(0xffffffff) : scheme?.surface ?? AppColors.surface;
+  Color get surfaceElevated => light
+      ? const Color(0xffe3eff6)
+      : scheme?.surfaceContainerHigh ?? AppColors.surfaceElevated;
+  Color get primary => light ? const Color(0xff006487) : AppColors.primary;
+  Color get onPrimary => light ? const Color(0xffffffff) : AppColors.onPrimary;
+  Color get selectedBackground =>
+      light ? const Color(0xffd9f1fc) : AppColors.selectedBackground;
+  Color get textPrimary =>
+      light ? const Color(0xff102b40) : AppColors.textPrimary;
+  Color get textSecondary =>
+      light ? const Color(0xff354f62) : AppColors.textSecondary;
+  Color get textMuted => light ? const Color(0xff496275) : AppColors.textMuted;
+  Color get border =>
+      light ? const Color(0xffb8cdd9) : scheme?.outline ?? AppColors.border;
+  Color get divider => light
+      ? const Color(0xffc7dae5)
+      : scheme?.outlineVariant ?? AppColors.divider;
+  Color get success => light ? const Color(0xff09683e) : AppColors.success;
+  Color get warning => light ? const Color(0xff915000) : AppColors.warning;
+  Color get error => light ? const Color(0xffae2733) : AppColors.error;
+  Color get disabledForeground =>
+      light ? const Color(0xff637888) : AppColors.disabledForeground;
 }
