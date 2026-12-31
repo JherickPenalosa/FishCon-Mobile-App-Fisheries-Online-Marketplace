@@ -30,6 +30,8 @@ class _LoginFormState extends State<LoginForm> {
   final _passwordController = TextEditingController();
   late final TextEditingController _identifierController;
 
+  bool _recovering = false;
+  bool _preview = false;
   bool _obscurePassword = true;
   String? _errorMessage;
 
@@ -97,6 +99,74 @@ class _LoginFormState extends State<LoginForm> {
     final textTheme = Theme.of(context).textTheme;
     final error = _errorMessage;
 
+    if (_recovering) {
+      void preview() {
+        if (_formKey.currentState!.validate()) setState(() => _preview = true);
+      }
+
+      return Form(
+        key: _formKey,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Align(
+              alignment: Alignment.centerLeft,
+              child: Icon(
+                Icons.lock_reset,
+                size: 36,
+                color: context.landing.aqua,
+              ),
+            ),
+            const SizedBox(height: 16),
+            Text(
+              _preview ? 'Recovery preview' : 'Forgot password?',
+              style: textTheme.headlineSmall,
+            ),
+            const SizedBox(height: 12),
+            if (!_preview) ...[
+              Text(
+                'Enter the email or mobile number you registered with. This demo will not send a message.',
+                style: TextStyle(color: context.landing.textSecondary),
+              ),
+              const SizedBox(height: 22),
+              TextFormField(
+                controller: _identifierController,
+                autofocus: true,
+                validator: _validateIdentifier,
+                onFieldSubmitted: (_) => preview(),
+                decoration: const InputDecoration(
+                  labelText: 'Email or contact number',
+                  prefixIcon: Icon(Icons.person_outline),
+                  errorMaxLines: 3,
+                ),
+              ),
+              const SizedBox(height: 20),
+              FilledButton(
+                onPressed: preview,
+                child: const Text('Preview recovery'),
+              ),
+            ] else
+              Semantics(
+                liveRegion: true,
+                child: Text(
+                  _identifierController.text.contains('@')
+                      ? 'A matching account would receive reset instructions by email. No email was sent and your password is unchanged.'
+                      : 'A matching account would receive reset instructions by SMS. No SMS was sent and your password is unchanged.',
+                ),
+              ),
+            const SizedBox(height: 12),
+            TextButton(
+              onPressed: () => setState(() {
+                _recovering = false;
+                _preview = false;
+              }),
+              child: const Text('Back to login'),
+            ),
+          ],
+        ),
+      );
+    }
     return Form(
       key: _formKey,
       autovalidateMode: AutovalidateMode.onUserInteraction,
@@ -107,7 +177,7 @@ class _LoginFormState extends State<LoginForm> {
           Text(
             'Welcome back',
             style: textTheme.headlineSmall?.copyWith(
-              color: AppColors.textPrimary,
+              color: context.landing.textPrimary,
               fontWeight: FontWeight.w700,
             ),
           ),
@@ -115,7 +185,7 @@ class _LoginFormState extends State<LoginForm> {
           Text(
             'Log in to your FishCon account.',
             style: textTheme.bodyMedium?.copyWith(
-              color: AppColors.textSecondary,
+              color: context.landing.textSecondary,
             ),
           ),
           const SizedBox(height: 28),
@@ -129,6 +199,7 @@ class _LoginFormState extends State<LoginForm> {
             enableSuggestions: false,
             autofillHints: const [AutofillHints.username],
             decoration: const InputDecoration(
+              prefixIcon: Icon(Icons.person_outline),
               labelText: 'Email or contact number',
               helperText: 'Use the mobile number or email you registered with.',
               helperMaxLines: 2,
@@ -147,6 +218,7 @@ class _LoginFormState extends State<LoginForm> {
             textInputAction: TextInputAction.done,
             autofillHints: const [AutofillHints.password],
             decoration: InputDecoration(
+              prefixIcon: const Icon(Icons.lock_outline),
               labelText: 'Password',
               errorMaxLines: 2,
               suffixIcon: IconButton(
@@ -158,7 +230,7 @@ class _LoginFormState extends State<LoginForm> {
                   _obscurePassword
                       ? Icons.visibility_outlined
                       : Icons.visibility_off_outlined,
-                  color: AppColors.textSecondary,
+                  color: context.landing.textSecondary,
                   size: 20,
                 ),
               ),
@@ -171,6 +243,18 @@ class _LoginFormState extends State<LoginForm> {
             onChanged: _clearError,
             onFieldSubmitted: (_) => _submit(),
           ),
+          Align(
+            alignment: Alignment.centerRight,
+            child: TextButton(
+              onPressed: () => setState(() {
+                _recovering = true;
+                _passwordController.clear();
+                _errorMessage = null;
+                _obscurePassword = true;
+              }),
+              child: const Text('Forgot password?'),
+            ),
+          ),
           if (error != null) ...[
             const SizedBox(height: 16),
             Semantics(
@@ -178,16 +262,13 @@ class _LoginFormState extends State<LoginForm> {
               child: Text(
                 error,
                 style: textTheme.bodyMedium?.copyWith(
-                  color: AppColors.error,
+                  color: context.landing.error,
                 ),
               ),
             ),
           ],
-          const SizedBox(height: 24),
-          FilledButton(
-            onPressed: _submit,
-            child: const Text('Log In'),
-          ),
+          const SizedBox(height: 8),
+          FilledButton(onPressed: _submit, child: const Text('Log In')),
           const SizedBox(height: 16),
           Wrap(
             alignment: WrapAlignment.center,
@@ -196,7 +277,7 @@ class _LoginFormState extends State<LoginForm> {
               Text(
                 'New to FishCon?',
                 style: textTheme.bodyMedium?.copyWith(
-                  color: AppColors.textSecondary,
+                  color: context.landing.textSecondary,
                 ),
               ),
               TextButton(

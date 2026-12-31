@@ -1,24 +1,16 @@
+import 'package:provider/provider.dart';
+
+import '../theme/landing_preference.dart';
+
 import 'package:flutter/material.dart';
 
 import '../constants/app_colors.dart';
 import 'fishcon_brand.dart';
 
 /// Public sections of the FishCon landing page.
-enum LandingSection {
-  home,
-  about,
-  features,
-  howItWorks,
-}
+enum LandingSection { home, about, features, howItWorks }
 
-enum _NavbarAction {
-  home,
-  about,
-  features,
-  howItWorks,
-  login,
-  register,
-}
+enum _NavbarAction { home, about, features, howItWorks }
 
 /// Responsive navigation for the public landing page.
 ///
@@ -29,7 +21,6 @@ class LandingNavbar extends StatelessWidget {
     super.key,
     required this.onHomePressed,
     required this.onLoginPressed,
-    required this.onGetStartedPressed,
     this.selectedSection = LandingSection.home,
     this.onAboutPressed,
     this.onFeaturesPressed,
@@ -38,7 +29,6 @@ class LandingNavbar extends StatelessWidget {
 
   final VoidCallback onHomePressed;
   final VoidCallback onLoginPressed;
-  final VoidCallback onGetStartedPressed;
 
   final LandingSection selectedSection;
   final VoidCallback? onAboutPressed;
@@ -48,25 +38,24 @@ class LandingNavbar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Material(
-      color: AppColors.navbarBackground,
+      color: context.landing.navbarBackground,
       child: DecoratedBox(
-        decoration: const BoxDecoration(
-          border: Border(
-            bottom: BorderSide(color: AppColors.divider),
-          ),
+        decoration: BoxDecoration(
+          border: Border(bottom: BorderSide(color: context.landing.divider)),
         ),
         child: SafeArea(
           bottom: false,
           child: LayoutBuilder(
             builder: (context, constraints) {
-              final textScale =
-                  MediaQuery.textScalerOf(context).scale(16) / 16;
+              final textScale = MediaQuery.textScalerOf(context).scale(16) / 16;
 
               final useDesktopLayout =
-                  constraints.maxWidth >= 900 * textScale;
+                  constraints.maxWidth >=
+                  1000 * textScale.clamp(1.0, double.infinity);
 
-              final horizontalPadding =
-                  constraints.maxWidth >= 1200 ? 48.0 : 16.0;
+              final horizontalPadding = constraints.maxWidth >= 1200
+                  ? 48.0
+                  : 16.0;
 
               return Padding(
                 padding: EdgeInsets.symmetric(
@@ -81,8 +70,8 @@ class LandingNavbar extends StatelessWidget {
                       minHeight: 64,
                     ),
                     child: useDesktopLayout
-                        ? _desktopNavigation()
-                        : _compactNavigation(),
+                        ? _desktopNavigation(context)
+                        : _compactNavigation(context),
                   ),
                 ),
               );
@@ -93,55 +82,63 @@ class LandingNavbar extends StatelessWidget {
     );
   }
 
-  Widget _desktopNavigation() {
+  Widget _themeSwitch(BuildContext context) {
+    final light = context.landing.light;
+    return IconButton(
+      tooltip: light ? 'Switch to dark mode' : 'Switch to light mode',
+      onPressed: context.read<LandingPreference>().toggle,
+      icon: Icon(
+        light ? Icons.dark_mode_outlined : Icons.light_mode_outlined,
+        color: context.landing.aqua,
+      ),
+    );
+  }
+
+  Widget _desktopNavigation(BuildContext context) {
     return Row(
       children: [
-        FishConBrand(
-          fontSize: 28,
-          onTap: onHomePressed,
-        ),
-        const Spacer(),
-        _sectionLink(
-          'Home',
-          LandingSection.home,
-          onHomePressed,
-        ),
-        if (onAboutPressed != null)
-          _sectionLink(
-            'About',
-            LandingSection.about,
-            onAboutPressed!,
+        Expanded(
+          child: Align(
+            alignment: Alignment.centerLeft,
+            child: FishConBrand(fontSize: 28, onTap: onHomePressed),
           ),
+        ),
+        _sectionLink(context, 'Home', LandingSection.home, onHomePressed),
+        if (onAboutPressed != null)
+          _sectionLink(context, 'About', LandingSection.about, onAboutPressed!),
         if (onFeaturesPressed != null)
           _sectionLink(
+            context,
             'Features',
             LandingSection.features,
             onFeaturesPressed!,
           ),
         if (onHowItWorksPressed != null)
           _sectionLink(
+            context,
             'How It Works',
             LandingSection.howItWorks,
             onHowItWorksPressed!,
           ),
-        const SizedBox(width: 24),
-        TextButton(
-          onPressed: onLoginPressed,
-          style: TextButton.styleFrom(
-            foregroundColor: AppColors.textPrimary,
+        Expanded(
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.end,
+            children: [
+              _themeSwitch(context),
+              const SizedBox(width: 12),
+              FilledButton.icon(
+                onPressed: onLoginPressed,
+                icon: const Icon(Icons.login_rounded, size: 18),
+                label: const Text('Log In'),
+              ),
+            ],
           ),
-          child: const Text('Log In'),
-        ),
-        const SizedBox(width: 12),
-        FilledButton(
-          onPressed: onGetStartedPressed,
-          child: const Text('Get Started'),
         ),
       ],
     );
   }
 
-  Widget _compactNavigation() {
+  Widget _compactNavigation(BuildContext context) {
     return Row(
       children: [
         Expanded(
@@ -150,62 +147,47 @@ class LandingNavbar extends StatelessWidget {
             child: FittedBox(
               fit: BoxFit.scaleDown,
               alignment: Alignment.centerLeft,
-              child: FishConBrand(
-                fontSize: 26,
-                onTap: onHomePressed,
-              ),
+              child: FishConBrand(fontSize: 26, onTap: onHomePressed),
             ),
           ),
         ),
         const SizedBox(width: 12),
+        _themeSwitch(context),
+        FilledButton(onPressed: onLoginPressed, child: const Text('Log In')),
         PopupMenuButton<_NavbarAction>(
           tooltip: 'Open navigation menu',
-          icon: const Icon(
-            Icons.menu,
-            color: AppColors.textPrimary,
-          ),
-          color: AppColors.surface,
+          icon: Icon(Icons.menu, color: context.landing.textPrimary),
+          color: context.landing.surface,
           position: PopupMenuPosition.under,
           onSelected: _handleMenuSelection,
           itemBuilder: (_) => [
             _menuSectionItem(
+              context,
               'Home',
               _NavbarAction.home,
               LandingSection.home,
             ),
             if (onAboutPressed != null)
               _menuSectionItem(
+                context,
                 'About',
                 _NavbarAction.about,
                 LandingSection.about,
               ),
             if (onFeaturesPressed != null)
               _menuSectionItem(
+                context,
                 'Features',
                 _NavbarAction.features,
                 LandingSection.features,
               ),
             if (onHowItWorksPressed != null)
               _menuSectionItem(
+                context,
                 'How It Works',
                 _NavbarAction.howItWorks,
                 LandingSection.howItWorks,
               ),
-            const PopupMenuDivider(),
-            const PopupMenuItem(
-              value: _NavbarAction.login,
-              child: Text('Log In'),
-            ),
-            const PopupMenuItem(
-              value: _NavbarAction.register,
-              child: Text(
-                'Get Started',
-                style: TextStyle(
-                  color: AppColors.primary,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-            ),
           ],
         ),
       ],
@@ -213,6 +195,7 @@ class LandingNavbar extends StatelessWidget {
   }
 
   Widget _sectionLink(
+    BuildContext context,
     String label,
     LandingSection section,
     VoidCallback onPressed,
@@ -224,16 +207,18 @@ class LandingNavbar extends StatelessWidget {
       child: TextButton(
         onPressed: onPressed,
         style: TextButton.styleFrom(
+          backgroundColor: isSelected
+              ? context.landing.selectedBackground
+              : null,
+          overlayColor: context.landing.aqua,
           foregroundColor: isSelected
-              ? AppColors.primary
-              : AppColors.textSecondary,
+              ? context.landing.aqua
+              : context.landing.textSecondary,
         ),
         child: Text(
           label,
           style: TextStyle(
-            fontWeight: isSelected
-                ? FontWeight.w700
-                : FontWeight.w500,
+            fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
           ),
         ),
       ),
@@ -241,6 +226,7 @@ class LandingNavbar extends StatelessWidget {
   }
 
   PopupMenuItem<_NavbarAction> _menuSectionItem(
+    BuildContext context,
     String label,
     _NavbarAction action,
     LandingSection section,
@@ -255,11 +241,9 @@ class LandingNavbar extends StatelessWidget {
           label,
           style: TextStyle(
             color: isSelected
-                ? AppColors.primary
-                : AppColors.textPrimary,
-            fontWeight: isSelected
-                ? FontWeight.w700
-                : FontWeight.w400,
+                ? context.landing.primary
+                : context.landing.textPrimary,
+            fontWeight: isSelected ? FontWeight.w700 : FontWeight.w400,
           ),
         ),
       ),
@@ -279,12 +263,6 @@ class LandingNavbar extends StatelessWidget {
         return;
       case _NavbarAction.howItWorks:
         onHowItWorksPressed?.call();
-        return;
-      case _NavbarAction.login:
-        onLoginPressed();
-        return;
-      case _NavbarAction.register:
-        onGetStartedPressed();
         return;
     }
   }

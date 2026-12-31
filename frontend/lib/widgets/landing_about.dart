@@ -1,287 +1,151 @@
 import 'package:flutter/material.dart';
 
 import '../constants/app_colors.dart';
+import 'landing_band.dart';
 
-/// Introduces FishCon through the people and community it serves.
 class LandingAbout extends StatelessWidget {
   const LandingAbout({
     super.key,
     this.imagePath = 'assets/images/landing/fishcon_about.png',
+    this.onExplore,
   });
-
   final String imagePath;
+  final VoidCallback? onExplore;
 
   @override
-  Widget build(BuildContext context) {
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final width = constraints.maxWidth;
-        final horizontalPadding = width >= 1200
-            ? 48.0
-            : width >= 600
-                ? 32.0
-                : 20.0;
-
-        return ColoredBox(
-          color: AppColors.background,
-          child: Padding(
-            padding: EdgeInsets.symmetric(
-              horizontal: horizontalPadding,
-              vertical: width >= 900 ? 80 : 48,
-            ),
-            child: Center(
-              heightFactor: 1,
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 1280),
-                child: LayoutBuilder(
-                  builder: (context, contentConstraints) {
-                    final textScale =
-                        MediaQuery.textScalerOf(context).scale(16) / 16;
-                    final useColumns =
-                        contentConstraints.maxWidth >= 1000 * textScale;
-
-                    return Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        if (useColumns)
-                          Row(
-                            crossAxisAlignment: CrossAxisAlignment.center,
-                            children: [
-                              Expanded(
-                                flex: 11,
-                                child: _communityPhoto(),
-                              ),
-                              const SizedBox(width: 64),
-                              Expanded(
-                                flex: 9,
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    _introduction(wide: true),
-                                    const SizedBox(height: 20),
-                                    _details(wide: true),
-                                  ],
-                                ),
-                              ),
-                            ],
-                          )
-                        else ...[
-                          _introduction(wide: false),
-                          const SizedBox(height: 28),
-                          _communityPhoto(),
-                          const SizedBox(height: 24),
-                          _details(wide: false),
-                        ],
-                        SizedBox(height: useColumns ? 32 : 36),
-                        const Divider(
-                          color: AppColors.divider,
-                          height: 1,
-                        ),
-                        const SizedBox(height: 28),
-                        _audiences(
-                          sideBySide:
-                              contentConstraints.maxWidth >= 680 * textScale,
-                        ),
-                      ],
-                    );
-                  },
-                ),
+  Widget build(BuildContext context) => LandingBand(
+    builder: (wide) {
+      final photo = ClipRRect(
+        borderRadius: BorderRadius.circular(22),
+        child: AspectRatio(
+          aspectRatio: wide ? 1.24 : 1.55,
+          child: Image.asset(
+            imagePath,
+            fit: BoxFit.cover,
+            semanticLabel:
+                'A fisherman showing his catch to a buyer at the landing',
+            errorBuilder: (_, _, _) => ColoredBox(
+              color: context.landing.surface,
+              child: Icon(
+                Icons.sailing_outlined,
+                size: 64,
+                color: context.landing.aqua,
               ),
             ),
           ),
-        );
-      },
-    );
-  }
-
-  Widget _communityPhoto() {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        ClipRRect(
-          borderRadius: BorderRadius.circular(20),
-          child: AspectRatio(
-            aspectRatio: 4 / 3,
-            child: Image.asset(
-              imagePath,
-              fit: BoxFit.cover,
-              alignment: Alignment.center,
-              semanticLabel:
-                  'A local fisherman and buyer discussing fresh catch '
-                  'at a Philippine coastal landing area.',
-              errorBuilder: (context, error, stackTrace) {
-                return const ColoredBox(
-                  color: AppColors.surface,
-                  child: Center(
-                    child: Padding(
-                      padding: EdgeInsets.all(24),
-                      child: Text(
-                        'Local fishermen. Local connections.',
-                        textAlign: TextAlign.center,
-                        style: TextStyle(
-                          color: AppColors.textSecondary,
-                          fontSize: 18,
-                          height: 1.5,
-                        ),
-                      ),
-                    ),
-                  ),
-                );
-              },
+        ),
+      );
+      final story = Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            'ABOUT FISHCON',
+            style: TextStyle(
+              color: context.landing.aqua,
+              letterSpacing: 2,
+              fontWeight: FontWeight.bold,
+              fontSize: 12,
             ),
           ),
-        ),
-        const SizedBox(height: 16),
-        const Text(
-          'From our shores to your community.',
-          textAlign: TextAlign.left,
-          style: TextStyle(
-            color: AppColors.textPrimary,
-            fontSize: 18,
-            fontWeight: FontWeight.w600,
-            height: 1.4,
-          ),
-        ),
-      ],
-    );
-  }
-
-  Widget _introduction({required bool wide}) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        const Text(
-          'ABOUT FISHCON',
-          style: TextStyle(
-            color: AppColors.primary,
-            fontSize: 12,
-            fontWeight: FontWeight.w700,
-            letterSpacing: 1.5,
-            height: 1.5,
-          ),
-        ),
-        const SizedBox(height: 20),
-        Semantics(
-          header: true,
-          child: Text.rich(
+          const SizedBox(height: 14),
+          Text.rich(
             TextSpan(
-              style: TextStyle(
-                color: AppColors.textPrimary,
-                fontSize: wide ? 44 : 34,
-                fontWeight: FontWeight.w700,
-                height: 1.12,
-                letterSpacing: -0.8,
-              ),
-              children: const [
-                TextSpan(text: 'Local catch.\n'),
+              text: 'Local catch.\n',
+              children: [
                 TextSpan(
                   text: 'Stronger connections.',
-                  style: TextStyle(color: AppColors.primary),
+                  style: TextStyle(color: context.landing.primary),
                 ),
               ],
             ),
-          ),
-        ),
-        const SizedBox(height: 24),
-        Text(
-          'FishCon connects small-scale Filipino fishermen with buyers '
-          'in their local communities.',
-          style: TextStyle(
-            color: AppColors.textPrimary,
-            fontSize: wide ? 18 : 17,
-            height: 1.65,
-          ),
-        ),
-      ],
-    );
-  }
-
-  Widget _details({required bool wide}) {
-    return Text(
-      'By bringing catch information and reservation requests together, '
-      'it helps fishermen share what they have and buyers plan their '
-      'purchase before arranging pickup.',
-      style: TextStyle(
-        color: AppColors.textSecondary,
-        fontSize: wide ? 17 : 16,
-        height: 1.75,
-      ),
-    );
-  }
-
-  Widget _audiences({required bool sideBySide}) {
-    const fisherman = _AudienceStatement(
-      title: 'For fishermen',
-      message: 'Give your daily catch a place to be discovered.',
-    );
-    const buyer = _AudienceStatement(
-      title: 'For buyers',
-      message: 'Find fresh catch closer to home.',
-    );
-
-    if (sideBySide) {
-      return const IntrinsicHeight(
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Expanded(child: fisherman),
-            SizedBox(width: 32),
-            VerticalDivider(
-              width: 1,
-              thickness: 1,
-              color: AppColors.divider,
+            style: TextStyle(
+              fontSize: wide ? 42 : 32,
+              height: 1.12,
+              letterSpacing: -1,
+              fontWeight: FontWeight.bold,
             ),
-            SizedBox(width: 32),
-            Expanded(child: buyer),
+          ),
+          const SizedBox(height: 20),
+          Text(
+            'FishCon brings small-scale Filipino fishermen and nearby buyers together before the boats even reach shore.',
+            style: TextStyle(
+              fontSize: 17,
+              height: 1.55,
+              color: context.landing.textSecondary,
+            ),
+          ),
+          const SizedBox(height: 24),
+          _role(
+            context,
+            Icons.sailing_outlined,
+            'For fishermen',
+            'Share what you caught, set a price and arrange pickup.',
+          ),
+          const SizedBox(height: 18),
+          _role(
+            context,
+            Icons.shopping_basket_outlined,
+            'For buyers',
+            'Check nearby catches and request the kilos you need.',
+          ),
+          if (onExplore != null) ...[
+            const SizedBox(height: 20),
+            TextButton.icon(
+              onPressed: onExplore,
+              iconAlignment: IconAlignment.end,
+              icon: const Icon(Icons.arrow_downward_rounded, size: 18),
+              label: const Text('Explore features'),
+            ),
+          ],
+        ],
+      );
+      return wide
+          ? Row(
+              children: [
+                Expanded(child: photo),
+                const SizedBox(width: 56),
+                Expanded(child: story),
+              ],
+            )
+          : Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [photo, const SizedBox(height: 26), story],
+            );
+    },
+  );
+
+  Widget _role(
+    BuildContext context,
+    IconData icon,
+    String title,
+    String description,
+  ) => Row(
+    children: [
+      CircleAvatar(
+        radius: 23,
+        backgroundColor: context.landing.selectedBackground,
+        child: Icon(icon, color: context.landing.aqua),
+      ),
+      const SizedBox(width: 16),
+      Expanded(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              title,
+              style: const TextStyle(fontSize: 17, fontWeight: FontWeight.bold),
+            ),
+            const SizedBox(height: 4),
+            Text(
+              description,
+              style: TextStyle(
+                color: context.landing.textSecondary,
+                height: 1.45,
+              ),
+            ),
           ],
         ),
-      );
-    }
-
-    return const Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        fisherman,
-        SizedBox(height: 24),
-        buyer,
-      ],
-    );
-  }
-}
-
-class _AudienceStatement extends StatelessWidget {
-  const _AudienceStatement({
-    required this.title,
-    required this.message,
-  });
-
-  final String title;
-  final String message;
-
-  @override
-  Widget build(BuildContext context) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          title,
-          style: const TextStyle(
-            color: AppColors.primary,
-            fontSize: 16,
-            fontWeight: FontWeight.w600,
-            height: 1.4,
-          ),
-        ),
-        const SizedBox(height: 8),
-        Text(
-          message,
-          style: const TextStyle(
-            color: AppColors.textSecondary,
-            fontSize: 16,
-            height: 1.6,
-          ),
-        ),
-      ],
-    );
-  }
+      ),
+    ],
+  );
 }

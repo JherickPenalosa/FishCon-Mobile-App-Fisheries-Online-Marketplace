@@ -1,415 +1,320 @@
 import 'package:flutter/material.dart';
 
 import '../constants/app_colors.dart';
+import 'landing_band.dart';
 
-/// An explanatory walkthrough using illustrative data, separate from accounts.
 class LandingFeatures extends StatefulWidget {
   const LandingFeatures({super.key});
-
   @override
   State<LandingFeatures> createState() => _LandingFeaturesState();
 }
 
 class _LandingFeaturesState extends State<LandingFeatures> {
-  int _selectedIndex = 0;
-
-  static const _features = [
-    _Feature(
-      title: 'Catch sharing',
-      description: 'Share the fish, price, available quantity, and pickup details.',
-      previewTitle: 'Example catch listing',
-      note: 'Illustrative listing. Prices and availability are sample data.',
+  static const features = [
+    (
+      Icons.set_meal_outlined,
+      'Catch sharing',
+      'List the fish, price, quantity and pickup point.',
     ),
-    _Feature(
-      title: 'Local catch alerts',
-      description: 'Help buyers in the same city or municipality and barangay '
-          'discover newly posted catches.',
-      previewTitle: 'Example local alert',
-      note: 'SMS demonstration only. No text message is sent.',
+    (
+      Icons.notifications_active_outlined,
+      'Local catch alerts',
+      'See new catches in your barangay.',
     ),
-    _Feature(
-      title: 'Structured reservations',
-      description: 'Request a quantity and pickup time, then wait for '
-          'the fisherman’s confirmation.',
-      previewTitle: 'Example reservation request',
-      note: 'A request is confirmed only after the fisherman accepts it.',
+    (
+      Icons.receipt_long_outlined,
+      'Reservation requests',
+      'Choose a quantity and check the total.',
     ),
-    _Feature(
-      title: 'Direct conversations',
-      description: 'Ask questions and clarify pickup arrangements in one place.',
-      previewTitle: 'Example conversation',
-      note: 'Illustrative messages showing how pickup details can be clarified.',
+    (
+      Icons.forum_outlined,
+      'Direct conversations',
+      'Agree on a pickup time with the fisherman.',
     ),
   ];
-
-  void _select(int index) {
-    if (_selectedIndex == index) return;
-    setState(() => _selectedIndex = index);
-  }
+  int selected = 0;
+  int kilos = 2;
 
   @override
-  Widget build(BuildContext context) {
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final width = constraints.maxWidth;
-        final horizontalPadding = width >= 1200
-            ? 48.0
-            : width >= 600
-                ? 32.0
-                : 20.0;
-
-        return ColoredBox(
-          color: AppColors.navbarBackground,
-          child: Padding(
-            padding: EdgeInsets.symmetric(
-              horizontal: horizontalPadding,
-              vertical: width >= 900 ? 80 : 56,
-            ),
-            child: Center(
-              heightFactor: 1,
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 1280),
-                child: LayoutBuilder(
-                  builder: (context, contentConstraints) {
-                    final textScale =
-                        MediaQuery.textScalerOf(context).scale(16) / 16;
-                    final wide =
-                        contentConstraints.maxWidth >= 1000 * textScale;
-
-                    return Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        const Text(
-                          'FEATURES',
-                          style: TextStyle(
-                            color: AppColors.primary,
-                            fontSize: 12,
-                            fontWeight: FontWeight.w700,
-                            letterSpacing: 1.5,
-                          ),
-                        ),
-                        const SizedBox(height: 16),
-                        Semantics(
-                          header: true,
-                          child: Text(
-                            'A clearer path from catch to pickup.',
-                            style: TextStyle(
-                              color: AppColors.textPrimary,
-                              fontSize: wide ? 40 : 30,
-                              fontWeight: FontWeight.w700,
-                              height: 1.2,
-                              letterSpacing: -0.6,
-                            ),
-                          ),
-                        ),
-                        const SizedBox(height: 16),
-                        const Text(
-                          'Select a feature to explore a simple example.',
-                          style: TextStyle(
-                            color: AppColors.textSecondary,
-                            fontSize: 16,
-                            height: 1.6,
-                          ),
-                        ),
-                        const SizedBox(height: 36),
-                        if (wide)
-                          Row(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Expanded(flex: 5, child: _selectors()),
-                              const SizedBox(width: 56),
-                              Expanded(flex: 6, child: _preview()),
-                            ],
-                          )
-                        else ...[
-                          Wrap(
-                            spacing: 8,
-                            runSpacing: 8,
-                            children: [
-                              for (int i = 0; i < _features.length; i++)
-                                ChoiceChip(
-                                  label: Text(_features[i].title),
-                                  selected: _selectedIndex == i,
-                                  showCheckmark: false,
-                                  selectedColor: AppColors.selectedBackground,
-                                  labelStyle: TextStyle(
-                                    color: _selectedIndex == i
-                                        ? AppColors.primary
-                                        : AppColors.textPrimary,
-                                  ),
-                                  onSelected: (_) => _select(i),
-                                ),
-                            ],
-                          ),
-                          const SizedBox(height: 20),
-                          Text(
-                            _features[_selectedIndex].description,
-                            style: const TextStyle(
-                              color: AppColors.textSecondary,
-                              fontSize: 16,
-                              height: 1.6,
-                            ),
-                          ),
-                          const SizedBox(height: 24),
-                          _preview(),
-                        ],
-                      ],
-                    );
-                  },
-                ),
-              ),
-            ),
-          ),
-        );
-      },
-    );
-  }
-
-  Widget _selectors() {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        for (int i = 0; i < _features.length; i++)
-          Semantics(
-            selected: _selectedIndex == i,
-            child: TextButton(
-              onPressed: () => _select(i),
-              style: TextButton.styleFrom(
-                alignment: Alignment.centerLeft,
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 16,
-                  vertical: 18,
-                ),
-                backgroundColor: _selectedIndex == i
-                    ? AppColors.selectedBackground
-                    : Colors.transparent,
-              ),
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    '0${i + 1}',
-                    style: const TextStyle(color: AppColors.primary),
-                  ),
-                  const SizedBox(width: 18),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          _features[i].title,
-                          style: TextStyle(
-                            color: _selectedIndex == i
-                                ? AppColors.primary
-                                : AppColors.textPrimary,
-                            fontSize: 18,
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
-                        const SizedBox(height: 8),
-                        Text(
-                          _features[i].description,
-                          style: const TextStyle(
-                            color: AppColors.textSecondary,
-                            fontSize: 14,
-                            height: 1.6,
-                          ),
-                        ),
-                      ],
+  Widget build(BuildContext context) => LandingBand(
+    builder: (wide) {
+      final options = Column(
+        children: [
+          for (var i = 0; i < features.length; i++)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 10),
+              child: Semantics(
+                selected: i == selected,
+                button: true,
+                child: Material(
+                  color: i == selected
+                      ? context.landing.selectedBackground
+                      : context.landing.surface,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(14),
+                    side: BorderSide(
+                      color: i == selected
+                          ? context.landing.aqua
+                          : context.landing.divider,
                     ),
                   ),
-                ],
+                  clipBehavior: Clip.antiAlias,
+                  child: InkWell(
+                    onTap: () => setState(() => selected = i),
+                    hoverColor: context.landing.surfaceElevated,
+                    child: Padding(
+                      padding: EdgeInsets.all(wide ? 20 : 14),
+                      child: Row(
+                        children: [
+                          Icon(
+                            features[i].$1,
+                            color: i == selected
+                                ? context.landing.aqua
+                                : context.landing.textSecondary,
+                          ),
+                          const SizedBox(width: 16),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  features[i].$2,
+                                  style: TextStyle(
+                                    fontSize: 17,
+                                    fontWeight: FontWeight.bold,
+                                    color: i == selected
+                                        ? context.landing.aqua
+                                        : context.landing.textPrimary,
+                                  ),
+                                ),
+                                if (wide) ...[
+                                  const SizedBox(height: 5),
+                                  Text(
+                                    features[i].$3,
+                                    style: TextStyle(
+                                      color: context.landing.textSecondary,
+                                    ),
+                                  ),
+                                ],
+                              ],
+                            ),
+                          ),
+                          Icon(
+                            wide
+                                ? Icons.chevron_right
+                                : Icons.keyboard_arrow_down,
+                            color: i == selected
+                                ? context.landing.aqua
+                                : context.landing.textMuted,
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
               ),
             ),
-          ),
-      ],
-    );
-  }
-
-  Widget _preview() {
-    final feature = _features[_selectedIndex];
-    return Container(
-      constraints: const BoxConstraints(minHeight: 440),
-      padding: const EdgeInsets.all(24),
-      decoration: BoxDecoration(
-        color: AppColors.headerEnd,
-        borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: AppColors.border),
-      ),
-      child: Semantics(
-        liveRegion: true,
+        ],
+      );
+      final preview = Container(
+        clipBehavior: Clip.antiAlias,
+        decoration: BoxDecoration(
+          color: context.landing.surface,
+          borderRadius: BorderRadius.circular(20),
+          border: Border.all(color: context.landing.border),
+        ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            const Text(
-              'FEATURE PREVIEW',
-              style: TextStyle(
-                color: AppColors.primary,
-                fontSize: 12,
-                letterSpacing: 1.2,
-                fontWeight: FontWeight.w700,
-              ),
-            ),
-            const SizedBox(height: 12),
-            Text(feature.previewTitle,
-                style: Theme.of(context).textTheme.titleLarge),
-            const Divider(height: 32),
-            _sampleContent(),
-            const SizedBox(height: 24),
-            Text(
-              feature.note,
-              style: const TextStyle(
-                color: AppColors.textSecondary,
-                fontSize: 13,
-                height: 1.6,
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _sampleContent() {
-    switch (_selectedIndex) {
-      case 0:
-        return _details(const {
-          'Fish': 'Galunggong',
-          'Fisherman': 'Juan Dela Cruz',
-          'Barangay': 'San Roque',
-          'Available': '12 kg',
-          'Price': '₱160 / kg',
-          'Pickup': 'Barangay fish landing area',
-        });
-      case 1:
-        return const Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Text('New catch nearby',
-                style: TextStyle(
-                    color: AppColors.primary,
-                    fontSize: 20,
-                    fontWeight: FontWeight.w600)),
-            SizedBox(height: 12),
-            Text(
-              'Juan posted Galunggong in your barangay. '
-              'View the listing for availability and pickup details.',
-              style: TextStyle(fontSize: 16, height: 1.7),
-            ),
-            Divider(height: 32),
-            Text('SMS preview',
-                style: TextStyle(
-                    color: AppColors.primary, fontWeight: FontWeight.w600)),
-            SizedBox(height: 12),
-            Text(
-              'FishCon: Juan posted Galunggong in Brgy. San Roque. '
-              '12 kg at PHP160/kg. Pickup: fish landing area. '
-              'Open FishCon to request.',
-              style: TextStyle(fontSize: 16, height: 1.7),
-            ),
-          ],
-        );
-      case 2:
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            _details(const {
-              'Buyer': 'Maria Santos',
-              'Fish': 'Galunggong',
-              'Quantity': '2 kg',
-              'Estimated total': '₱320',
-              'Requested pickup': 'Today, 4:00 PM',
-            }),
-            const SizedBox(height: 16),
-            const Text(
-              'Awaiting fisherman’s confirmation',
-              style: TextStyle(
-                color: AppColors.warning,
-                fontWeight: FontWeight.w600,
-                height: 1.5,
-              ),
-            ),
-          ],
-        );
-      default:
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            _message('Maria · Buyer', 'Where can I pick up the fish?',
-                fromBuyer: true),
-            const SizedBox(height: 16),
-            _message('Juan · Fisherman',
-                'At the barangay fish landing area. '
-                'Please include your preferred time in the reservation request.',
-                fromBuyer: false),
-          ],
-        );
-    }
-  }
-
-  Widget _details(Map<String, String> values) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        for (final entry in values.entries)
-          Padding(
-            padding: const EdgeInsets.symmetric(vertical: 8),
-            child: Wrap(
-              spacing: 12,
-              runSpacing: 4,
+            Stack(
+              alignment: Alignment.bottomLeft,
               children: [
-                Text('${entry.key}:',
-                    style: const TextStyle(color: AppColors.textSecondary)),
-                Text(entry.value,
-                    style: const TextStyle(color: AppColors.textPrimary)),
+                SizedBox(
+                  width: double.infinity,
+                  height: wide ? 192 : 140,
+                  child: Image.asset(
+                    'assets/images/catches/galunggong_1.jpg',
+                    fit: BoxFit.cover,
+                    semanticLabel: 'Fresh galunggong',
+                    errorBuilder: (_, _, _) =>
+                        const Icon(Icons.set_meal, size: 48),
+                  ),
+                ),
+                const Positioned.fill(
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      gradient: LinearGradient(
+                        begin: Alignment.topCenter,
+                        end: Alignment.bottomCenter,
+                        colors: [Colors.transparent, Color(0xed071a2a)],
+                      ),
+                    ),
+                  ),
+                ),
+                const Padding(
+                  padding: EdgeInsets.all(20),
+                  child: Text(
+                    'Galunggong   •   ₱160/kg',
+                    style: TextStyle(
+                      color: Colors.white,
+                      fontSize: 21,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                ),
               ],
             ),
-          ),
-      ],
-    );
-  }
-
-  Widget _message(String sender, String body, {required bool fromBuyer}) {
-    return Align(
-      alignment: fromBuyer ? Alignment.centerRight : Alignment.centerLeft,
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 400),
-        child: Container(
-          padding: const EdgeInsets.all(16),
-          decoration: BoxDecoration(
-            color: fromBuyer
-                ? AppColors.selectedBackground
-                : AppColors.surface,
-            borderRadius: BorderRadius.circular(12),
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(sender,
-                  style: const TextStyle(
-                      color: AppColors.primary,
-                      fontSize: 13,
-                      fontWeight: FontWeight.w600)),
-              const SizedBox(height: 8),
-              Text(body, style: const TextStyle(fontSize: 16, height: 1.6)),
-            ],
-          ),
+            Padding(
+              padding: const EdgeInsets.all(20),
+              child: AnimatedSize(
+                duration: const Duration(milliseconds: 200),
+                alignment: Alignment.topCenter,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    ..._example(),
+                    const SizedBox(height: 16),
+                    const Divider(height: 1),
+                    const SizedBox(height: 12),
+                    Text(
+                      'Sample listing · Prices and availability are for demonstration only.',
+                      style: TextStyle(
+                        color: context.landing.textMuted,
+                        fontSize: 13,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ],
         ),
+      );
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(
+            'FEATURES',
+            style: TextStyle(
+              color: context.landing.aqua,
+              letterSpacing: 2,
+              fontWeight: FontWeight.bold,
+              fontSize: 12,
+            ),
+          ),
+          const SizedBox(height: 12),
+          Text(
+            'From catch to pickup',
+            style: TextStyle(
+              fontSize: wide ? 40 : 32,
+              fontWeight: FontWeight.bold,
+            ),
+          ),
+          const SizedBox(height: 10),
+          Text(
+            'Select a feature to follow a catch through FishCon.',
+            style: TextStyle(
+              fontSize: 17,
+              color: context.landing.textSecondary,
+            ),
+          ),
+          const SizedBox(height: 28),
+          if (wide)
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Expanded(flex: 5, child: options),
+                const SizedBox(width: 36),
+                Expanded(flex: 6, child: preview),
+              ],
+            )
+          else ...[
+            options,
+            const SizedBox(height: 10),
+            preview,
+          ],
+        ],
+      );
+    },
+  );
+
+  Widget _line(IconData icon, String text) => Padding(
+    padding: const EdgeInsets.symmetric(vertical: 7),
+    child: Row(
+      children: [
+        Icon(icon, size: 21, color: context.landing.aqua),
+        const SizedBox(width: 12),
+        Expanded(
+          child: Text(text, style: const TextStyle(fontSize: 16, height: 1.45)),
+        ),
+      ],
+    ),
+  );
+  List<Widget> _example() => switch (selected) {
+    0 => [
+      _line(Icons.person_outline, 'Juan Dela Cruz'),
+      _line(Icons.scale_outlined, '12 kg available'),
+      _line(Icons.location_on_outlined, 'San Roque fish landing'),
+    ],
+    1 => [
+      _line(Icons.notifications_active_outlined, 'New catch in San Roque'),
+      const SizedBox(height: 10),
+      Text(
+        'Juan Dela Cruz just listed 12 kg of galunggong near you. Pickup is at the barangay fish landing.',
+        style: TextStyle(height: 1.6, color: context.landing.textSecondary),
       ),
-    );
-  }
-}
-
-class _Feature {
-  const _Feature({
-    required this.title,
-    required this.description,
-    required this.previewTitle,
-    required this.note,
-  });
-
-  final String title;
-  final String description;
-  final String previewTitle;
-  final String note;
+    ],
+    2 => [
+      Wrap(
+        crossAxisAlignment: WrapCrossAlignment.center,
+        spacing: 8,
+        children: [
+          IconButton.outlined(
+            tooltip: 'Remove one kilogram',
+            onPressed: kilos > 1 ? () => setState(() => kilos--) : null,
+            icon: const Icon(Icons.remove),
+          ),
+          Text('$kilos kg'),
+          IconButton.outlined(
+            tooltip: 'Add one kilogram',
+            onPressed: kilos < 12 ? () => setState(() => kilos++) : null,
+            icon: const Icon(Icons.add),
+          ),
+          Semantics(
+            liveRegion: true,
+            child: Text(
+              'Total ₱${kilos * 160}',
+              style: TextStyle(
+                fontSize: 19,
+                color: context.landing.aqua,
+                fontWeight: FontWeight.bold,
+              ),
+            ),
+          ),
+        ],
+      ),
+      _line(
+        Icons.schedule,
+        'The fisherman confirms the quantity and pickup time.',
+      ),
+    ],
+    _ => [
+      _bubble('Can I pick up $kilos kg at 8 AM?', true),
+      const SizedBox(height: 8),
+      _bubble('Yes, see you at the San Roque landing!', false),
+    ],
+  };
+  Widget _bubble(String message, bool buyer) => Align(
+    alignment: buyer ? Alignment.centerRight : Alignment.centerLeft,
+    child: Container(
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: buyer
+            ? context.landing.selectedBackground
+            : context.landing.inputBackground,
+        borderRadius: BorderRadius.circular(14),
+      ),
+      child: Text(message),
+    ),
+  );
 }

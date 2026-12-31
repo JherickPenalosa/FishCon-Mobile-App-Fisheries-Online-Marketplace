@@ -1,3 +1,4 @@
+import 'package:mobile/widgets/harbor_banner.dart';
 import 'package:flutter/material.dart';
 
 import '../constants/app_colors.dart';
@@ -30,14 +31,14 @@ class LandingFooter extends StatelessWidget {
         final horizontalPadding = width >= 1200
             ? 48.0
             : width >= 600
-                ? 32.0
-                : 20.0;
+            ? 32.0
+            : 20.0;
 
         return Material(
-          color: AppColors.navbarBackground,
+          color: context.landing.navbarBackground,
           child: DecoratedBox(
-            decoration: const BoxDecoration(
-              border: Border(top: BorderSide(color: AppColors.divider)),
+            decoration: BoxDecoration(
+              border: Border(top: BorderSide(color: context.landing.divider)),
             ),
             child: SafeArea(
               top: false,
@@ -62,19 +63,39 @@ class LandingFooter extends StatelessWidget {
                         return Column(
                           crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
+                            HarborBanner(
+                              heading: 'Join your local fish market',
+                              description: 'List your next catch or find fresh fish near you.',
+                              symbol: Icons.storefront_outlined,
+                              actions: [
+                                FilledButton.icon(
+                                  onPressed: onGetStartedPressed,
+                                  icon: const Icon(Icons.arrow_forward),
+                                  label: const Text('Get Started'),
+                                ),
+                                TextButton(
+                                  onPressed: onLoginPressed,
+                                  child: const Text('Log In'),
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 12),
                             if (wide)
                               Row(
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
-                                  Expanded(flex: 5, child: _brand()),
+                                  Expanded(flex: 5, child: _brand(context)),
                                   const SizedBox(width: 48),
-                                  Expanded(flex: 6, child: _links(wide: true)),
+                                  Expanded(
+                                    flex: 6,
+                                    child: _links(context, wide: true),
+                                  ),
                                 ],
                               )
                             else ...[
-                              _brand(),
+                              _brand(context),
                               const SizedBox(height: 24),
-                              _links(wide: false),
+                              _links(context, wide: false),
                             ],
                             const SizedBox(height: 28),
                             const Divider(height: 1),
@@ -87,13 +108,13 @@ class LandingFooter extends StatelessWidget {
                               children: [
                                 Text(
                                   '© ${DateTime.now().year} FishCon.',
-                                  style: const TextStyle(
-                                    color: AppColors.textMuted,
+                                  style: TextStyle(
+                                    color: context.landing.textMuted,
                                     fontSize: 13,
                                     height: 1.5,
                                   ),
                                 ),
-                                _link('Back to top', onHomePressed),
+                                _link(context, 'Back to top', onHomePressed),
                               ],
                             ),
                           ],
@@ -110,7 +131,7 @@ class LandingFooter extends StatelessWidget {
     );
   }
 
-  Widget _brand() {
+  Widget _brand(BuildContext context) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -129,11 +150,11 @@ class LandingFooter extends StatelessWidget {
         const SizedBox(height: 12),
         ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 380),
-          child: const Text(
+          child: Text(
             'Connecting local fishermen and buyers, '
             'one community at a time.',
             style: TextStyle(
-              color: AppColors.textSecondary,
+              color: context.landing.textSecondary,
               fontSize: 14,
               height: 1.7,
             ),
@@ -143,7 +164,7 @@ class LandingFooter extends StatelessWidget {
     );
   }
 
-  Widget _links({required bool wide}) {
+  Widget _links(BuildContext context, {required bool wide}) {
     final alignment = wide ? WrapAlignment.end : WrapAlignment.start;
 
     return Column(
@@ -154,36 +175,21 @@ class LandingFooter extends StatelessWidget {
           spacing: 4,
           runSpacing: 4,
           children: [
-            _link('Home', onHomePressed),
-            _link('About', onAboutPressed),
-            _link('Features', onFeaturesPressed),
-            _link('How It Works', onHowItWorksPressed),
-          ],
-        ),
-        const SizedBox(height: 4),
-        Wrap(
-          alignment: alignment,
-          spacing: 4,
-          runSpacing: 4,
-          children: [
-            _link('Log In', onLoginPressed),
-            _link('Create an account', onGetStartedPressed, emphasized: true),
+            _link(context, 'Home', onHomePressed),
+            _link(context, 'About', onAboutPressed),
+            _link(context, 'Features', onFeaturesPressed),
+            _link(context, 'How It Works', onHowItWorksPressed),
           ],
         ),
       ],
     );
   }
 
-  Widget _link(
-    String label,
-    VoidCallback onPressed, {
-    bool emphasized = false,
-  }) {
+  Widget _link(BuildContext context, String label, VoidCallback onPressed) {
     return TextButton(
       onPressed: onPressed,
       style: TextButton.styleFrom(
-        foregroundColor:
-            emphasized ? AppColors.primary : AppColors.textSecondary,
+        foregroundColor: context.landing.textSecondary,
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
         minimumSize: const Size(48, 48),
       ),

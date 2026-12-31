@@ -1,5 +1,7 @@
 import 'dart:async';
 
+import 'landing_band.dart';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
@@ -63,10 +65,8 @@ class _LandingHeroState extends State<LandingHero>
   void initState() {
     super.initState();
     _paths = _imagePaths();
-    _controller = AnimationController(
-      vsync: this,
-      duration: _slideDuration,
-    )..addStatusListener(_onAnimationStatus);
+    _controller = AnimationController(vsync: this, duration: _slideDuration)
+      ..addStatusListener(_onAnimationStatus);
     final lifecycle = WidgetsBinding.instance.lifecycleState;
     _appActive = lifecycle == null || lifecycle == AppLifecycleState.resumed;
     WidgetsBinding.instance.addObserver(this);
@@ -150,11 +150,9 @@ class _LandingHeroState extends State<LandingHero>
   void _precacheNext() {
     if (_paths.length < 2) return;
     final path = _paths[(_currentIndex + 1) % _paths.length];
-    unawaited(precacheImage(
-      AssetImage(path),
-      context,
-      onError: (error, stackTrace) {},
-    ));
+    unawaited(
+      precacheImage(AssetImage(path), context, onError: (error, stackTrace) {}),
+    );
   }
 
   void _showSlide(int index) {
@@ -202,7 +200,7 @@ class _LandingHeroState extends State<LandingHero>
 
     if (!isDesktop) return SizedBox.expand(child: image);
 
-    // Preserve the full landscape photo and blend its left edge into navy.
+    // Preserve the full landscape photo and blend its left edge into the page.
     return Stack(
       fit: StackFit.expand,
       children: [
@@ -272,8 +270,8 @@ class _LandingHeroState extends State<LandingHero>
                 height: 8,
                 decoration: BoxDecoration(
                   color: index == selected
-                      ? AppColors.primary
-                      : AppColors.textSecondary,
+                      ? context.landing.primary
+                      : context.landing.textSecondary,
                   borderRadius: BorderRadius.circular(4),
                 ),
               ),
@@ -283,7 +281,7 @@ class _LandingHeroState extends State<LandingHero>
           IconButton(
             tooltip: _paused ? 'Play slideshow' : 'Pause slideshow',
             onPressed: _togglePaused,
-            color: AppColors.textPrimary,
+            color: context.landing.textPrimary,
             icon: Icon(
               _paused ? Icons.play_arrow_rounded : Icons.pause_rounded,
               size: 22,
@@ -302,8 +300,8 @@ class _LandingHeroState extends State<LandingHero>
         final horizontalPadding = width >= 1200
             ? 48.0
             : width >= 600
-                ? 32.0
-                : 20.0;
+            ? 32.0
+            : 20.0;
         final minimumHeight = (MediaQuery.sizeOf(context).height - 80)
             .clamp(560.0, 820.0)
             .toDouble();
@@ -314,8 +312,8 @@ class _LandingHeroState extends State<LandingHero>
             width: double.infinity,
             child: Stack(
               children: [
-                const Positioned.fill(
-                  child: ColoredBox(color: AppColors.headerEnd),
+                Positioned.fill(
+                  child: ColoredBox(color: context.landing.shore),
                 ),
                 Positioned.fill(
                   child: IgnorePointer(
@@ -331,23 +329,28 @@ class _LandingHeroState extends State<LandingHero>
                         gradient: LinearGradient(
                           begin: Alignment.centerLeft,
                           end: Alignment.centerRight,
-                          colors: isDesktop
-                              ? const [
-                                  AppColors.heroOverlayStart,
-                                  AppColors.heroOverlayMiddle,
-                                  AppColors.heroOverlayEnd,
-                                ]
-                              : const [
-                                  Color(0xF2041333),
-                                  Color(0xE6092363),
-                                  Color(0x99041333),
-                                ],
-                          stops: const [0, 0.48, 1],
+                          colors: [
+                            context.landing.shore,
+                            context.landing.sea.withValues(
+                              alpha: isDesktop
+                                  ? (context.landing.light ? 0.94 : .85)
+                                  : .94,
+                            ),
+                            context.landing.sea.withValues(
+                              alpha: isDesktop
+                                  ? 0
+                                  : context.landing.light
+                                  ? 0.78
+                                  : .7,
+                            ),
+                          ],
+                          stops: [0, isDesktop ? 0.43 : .58, 1],
                         ),
                       ),
                     ),
                   ),
                 ),
+                const ShoreFade(top: false),
                 ConstrainedBox(
                   constraints: BoxConstraints(minHeight: minimumHeight),
                   child: Padding(
@@ -383,10 +386,7 @@ class _LandingHeroState extends State<LandingHero>
     );
   }
 
-  Widget _content({
-    required double headlineSize,
-    required bool isDesktop,
-  }) {
+  Widget _content({required double headlineSize, required bool isDesktop}) {
     return Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -394,7 +394,7 @@ class _LandingHeroState extends State<LandingHero>
         Text(
           'LOCAL CONNECTIONS, FRESH OPPORTUNITIES',
           style: TextStyle(
-            color: AppColors.primary,
+            color: context.landing.primary,
             fontSize: isDesktop ? 13 : 12,
             fontWeight: FontWeight.w700,
             letterSpacing: 1.2,
@@ -413,18 +413,14 @@ class _LandingHeroState extends State<LandingHero>
                 letterSpacing: -0.8,
                 height: 1.08,
               ),
-              children: const [
+              children: [
                 TextSpan(
                   text: 'Fresh Catch.\n',
-                  style: TextStyle(
-                    color: AppColors.textPrimary,
-                  ),
+                  style: TextStyle(color: context.landing.textPrimary),
                 ),
                 TextSpan(
                   text: 'Better Market.',
-                  style: TextStyle(
-                    color: AppColors.primary,
-                  ),
+                  style: TextStyle(color: context.landing.primary),
                 ),
               ],
             ),
@@ -438,7 +434,7 @@ class _LandingHeroState extends State<LandingHero>
             'making it simpler to share catches, find fresh seafood, '
             'and request reservations.',
             style: TextStyle(
-              color: AppColors.textPrimary,
+              color: context.landing.textPrimary,
               fontSize: isDesktop ? 18 : 16,
               height: 1.65,
             ),
@@ -458,10 +454,8 @@ class _LandingHeroState extends State<LandingHero>
               OutlinedButton(
                 onPressed: widget.onDiscoverPressed,
                 style: OutlinedButton.styleFrom(
-                  foregroundColor: AppColors.textPrimary,
-                  side: const BorderSide(
-                    color: AppColors.textSecondary,
-                  ),
+                  foregroundColor: context.landing.textPrimary,
+                  side: BorderSide(color: context.landing.textSecondary),
                 ),
                 child: const Text('Discover FishCon'),
               ),
@@ -477,10 +471,7 @@ class _LandingHeroState extends State<LandingHero>
             _AudienceLabel('Built for community'),
           ],
         ),
-        if (_paths.length > 1) ...[
-          const SizedBox(height: 24),
-          _controls(),
-        ],
+        if (_paths.length > 1) ...[const SizedBox(height: 24), _controls()],
       ],
     );
   }
@@ -495,8 +486,8 @@ class _AudienceLabel extends StatelessWidget {
   Widget build(BuildContext context) {
     return Text(
       text,
-      style: const TextStyle(
-        color: AppColors.textPrimary,
+      style: TextStyle(
+        color: context.landing.textPrimary,
         fontSize: 12,
         fontWeight: FontWeight.w500,
         height: 1.5,

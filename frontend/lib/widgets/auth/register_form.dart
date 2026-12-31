@@ -10,6 +10,7 @@ class RegisterForm extends StatefulWidget {
     super.key,
     required this.authProvider,
     required this.onRegistrationSuccess,
+    required this.onStepChanged,
     required this.onLoginPressed,
   });
 
@@ -18,13 +19,34 @@ class RegisterForm extends StatefulWidget {
   /// Supplies the registered mobile number so login can be prefilled.
   final ValueChanged<String> onRegistrationSuccess;
   final VoidCallback onLoginPressed;
+  final VoidCallback onStepChanged;
 
   @override
   State<RegisterForm> createState() => _RegisterFormState();
 }
 
 class _RegisterFormState extends State<RegisterForm> {
+  static const _steps = [
+    'Role and name',
+    'Personal details',
+    'Location',
+    'Login details',
+  ];
+  int _step = 0;
+  bool _forward = true;
+  bool get _last => _step == _steps.length - 1;
   final _formKey = GlobalKey<FormState>();
+  void _move(int delta) {
+    FocusScope.of(context).unfocus();
+    setState(() {
+      _step += delta;
+      _forward = delta > 0;
+      _hidePassword = _hideConfirmation = true;
+      _errorMessage = null;
+    });
+    widget.onStepChanged();
+  }
+
   final _firstName = TextEditingController();
   final _middleName = TextEditingController();
   final _lastName = TextEditingController();
@@ -101,8 +123,8 @@ class _RegisterFormState extends State<RegisterForm> {
 
     setState(() {
       _birthDate = picked;
-      _birthDateText.text =
-          MaterialLocalizations.of(context).formatMediumDate(picked);
+      _birthDateText.text = MaterialLocalizations.of(context)
+          .formatMediumDate(picked);
       _errorMessage = null;
     });
   }
@@ -110,6 +132,10 @@ class _RegisterFormState extends State<RegisterForm> {
   void _submit() {
     if (!(_formKey.currentState?.validate() ?? false)) return;
 
+    if (!_last) {
+      _move(1);
+      return;
+    }
     final role = _role;
     final birthDate = _birthDate;
     if (role == null || birthDate == null) return;
@@ -175,6 +201,7 @@ class _RegisterFormState extends State<RegisterForm> {
     Iterable<String>? autofillHints,
   }) {
     return TextFormField(
+      autovalidateMode: AutovalidateMode.onUserInteraction,
       controller: controller,
       keyboardType: keyboardType,
       textCapitalization: capitalization,
@@ -198,11 +225,13 @@ class _RegisterFormState extends State<RegisterForm> {
   Widget _passwordField({bool confirmation = false}) {
     final hidden = confirmation ? _hideConfirmation : _hidePassword;
     return TextFormField(
+      autovalidateMode: AutovalidateMode.onUserInteraction,
       controller: confirmation ? _confirmPassword : _password,
       obscureText: hidden,
       keyboardType: TextInputType.visiblePassword,
-      textInputAction:
-          confirmation ? TextInputAction.done : TextInputAction.next,
+      textInputAction: confirmation
+          ? TextInputAction.done
+          : TextInputAction.next,
       autofillHints: const [AutofillHints.newPassword],
       autocorrect: false,
       enableSuggestions: false,
@@ -224,7 +253,7 @@ class _RegisterFormState extends State<RegisterForm> {
           icon: Icon(
             hidden ? Icons.visibility_outlined : Icons.visibility_off_outlined,
             size: 20,
-            color: AppColors.textSecondary,
+            color: context.landing.textSecondary,
           ),
         ),
       ),
@@ -239,196 +268,315 @@ class _RegisterFormState extends State<RegisterForm> {
     );
   }
 
-  Widget _sectionTitle(String title) {
-    return Padding(
-      padding: const EdgeInsets.only(top: 24, bottom: 16),
-      child: Text(title, style: Theme.of(context).textTheme.titleMedium),
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
     final textTheme = Theme.of(context).textTheme;
+    final colors = context.landing;
     final age = _age;
     final error = _errorMessage;
-
-    return Form(
-      key: _formKey,
-      autovalidateMode: AutovalidateMode.onUserInteraction,
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Text(
-            'Join FishCon',
-            style: textTheme.headlineSmall?.copyWith(
-              color: AppColors.textPrimary,
-              fontWeight: FontWeight.w700,
-            ),
-          ),
-          const SizedBox(height: 8),
-          Text(
-            'Connect with your local fishing community. '
-            'Fields marked optional can be left empty.',
-            style: textTheme.bodyMedium?.copyWith(
-              color: AppColors.textSecondary,
-            ),
-          ),
-          _sectionTitle('How will you use FishCon?'),
-          FormField<UserRole>(
-            validator: (value) => value == null ? 'Choose your role.' : null,
-            builder: (field) => Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Wrap(
-                  spacing: 12,
-                  runSpacing: 8,
-                  children: [
-                    for (final role in UserRole.values)
-                      ChoiceChip(
-                        label: Text(role.label),
-                        selected: field.value == role,
-                        showCheckmark: false,
-                        selectedColor: AppColors.selectedBackground,
-                        labelStyle: TextStyle(
-                          color: field.value == role
-                              ? AppColors.primary
-                              : AppColors.textPrimary,
-                        ),
-                        onSelected: (_) {
-                          field.didChange(role);
-                          setState(() {
-                            _role = role;
-                            _errorMessage = null;
-                          });
-                        },
-                      ),
-                  ],
-                ),
-                const SizedBox(height: 8),
-                Text(
-                  switch (_role) {
-                    UserRole.fisherman => 'Share your catch with local buyers.',
-                    UserRole.buyer => 'Find fresh catch from local fishermen.',
-                    null => 'Choose Fisherman to sell or Buyer to buy.',
-                  },
-                  style: textTheme.bodySmall?.copyWith(
-                    color: AppColors.textSecondary,
-                  ),
-                ),
-                if (field.errorText != null)
-                  Padding(
-                    padding: const EdgeInsets.only(top: 8),
-                    child: Text(
-                      field.errorText!,
-                      style: textTheme.bodySmall?.copyWith(
-                        color: AppColors.error,
-                      ),
-                    ),
-                  ),
-              ],
-            ),
-          ),
-          _sectionTitle('Your details'),
-          _pair(
-            _field(_firstName, 'First name',
-                requiredMessage: 'Enter your first name.',
-                capitalization: TextCapitalization.words,
-                autofillHints: const [AutofillHints.givenName]),
-            _field(_lastName, 'Last name',
-                requiredMessage: 'Enter your last name.',
-                capitalization: TextCapitalization.words,
-                autofillHints: const [AutofillHints.familyName]),
-          ),
-          const SizedBox(height: 16),
-          _pair(
-            _field(_middleName, 'Middle name (optional)',
-                capitalization: TextCapitalization.words,
-                autofillHints: const [AutofillHints.middleName]),
-            _field(_suffix, 'Suffix (optional)',
-                helperText: 'For example, Jr. or III.'),
-          ),
-          const SizedBox(height: 16),
-          _pair(
-            TextFormField(
-              controller: _birthDateText,
-              readOnly: true,
-              onTap: _pickBirthDate,
-              decoration: const InputDecoration(
-                labelText: 'Birthdate',
-                hintText: 'Select your birthdate',
-                suffixIcon: Icon(Icons.calendar_today_outlined, size: 20),
-              ),
-              validator: (_) => AuthProvider.validateBirthDate(_birthDate),
-            ),
-            InputDecorator(
-              decoration: const InputDecoration(labelText: 'Age'),
-              child: Text(
-                age == null ? 'Calculated from birthdate' : '$age years old',
-                style: textTheme.bodyLarge?.copyWith(
-                  color: age == null
-                      ? AppColors.textMuted
-                      : AppColors.textPrimary,
-                ),
+    final reduceMotion = MediaQuery.disableAnimationsOf(context);
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Wrap(
+          alignment: WrapAlignment.spaceBetween,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          runSpacing: 6,
+          children: [
+            Text(
+              'Join FishCon',
+              style: textTheme.headlineSmall?.copyWith(
+                fontWeight: FontWeight.bold,
               ),
             ),
-          ),
-          _sectionTitle('Where you’re based'),
-          _pair(
-            _field(_city, 'City or municipality',
-                requiredMessage: 'Enter your city or municipality.',
-                capitalization: TextCapitalization.words),
-            _field(_barangay, 'Barangay',
-                requiredMessage: 'Enter your barangay.',
-                capitalization: TextCapitalization.words),
-          ),
-          const SizedBox(height: 16),
-          _field(_addressLine, 'Street, purok or sitio (optional)',
-              capitalization: TextCapitalization.words),
-          _sectionTitle('Login details'),
-          _pair(
-            _field(_contactNumber, 'Contact number',
-                helperText: 'For example, 09123456789.',
-                keyboardType: TextInputType.phone,
-                autofillHints: const [AutofillHints.telephoneNumber],
-                validator: (value) =>
-                    AuthProvider.validateContactNumber(value ?? '')),
-            _field(_email, 'Email (optional)',
-                keyboardType: TextInputType.emailAddress,
-                autofillHints: const [AutofillHints.email],
-                validator: (value) => AuthProvider.validateEmail(value ?? '')),
-          ),
-          const SizedBox(height: 16),
-          _pair(_passwordField(), _passwordField(confirmation: true)),
-          if (error != null) ...[
-            const SizedBox(height: 16),
             Semantics(
               liveRegion: true,
               child: Text(
-                error,
-                style: textTheme.bodyMedium?.copyWith(color: AppColors.error),
+                'Step ${_step + 1} of ${_steps.length}',
+                style: textTheme.labelLarge?.copyWith(color: colors.aqua),
               ),
             ),
           ],
-          const SizedBox(height: 24),
-          FilledButton(
-            onPressed: _submit,
-            child: const Text('Create Account'),
-          ),
-          const SizedBox(height: 12),
-          Wrap(
-            alignment: WrapAlignment.center,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            children: [
-              const Text('Already have an account?'),
-              TextButton(
-                onPressed: widget.onLoginPressed,
-                child: const Text('Log In'),
+        ),
+        const SizedBox(height: 14),
+        Row(
+          children: [
+            for (int i = 0; i < _steps.length; i++)
+              Expanded(
+                child: AnimatedContainer(
+                  duration: Duration(milliseconds: reduceMotion ? 0 : 200),
+                  height: 5,
+                  margin: EdgeInsets.only(
+                    right: i == _steps.length - 1 ? 0 : 6,
+                  ),
+                  decoration: BoxDecoration(
+                    color: i <= _step ? colors.aqua : colors.divider,
+                    borderRadius: BorderRadius.circular(4),
+                  ),
+                ),
               ),
-            ],
+          ],
+        ),
+        const SizedBox(height: 22),
+        TweenAnimationBuilder<double>(
+          key: ValueKey(_step),
+          tween: Tween(begin: 0, end: 1),
+          duration: Duration(milliseconds: reduceMotion ? 0 : 230),
+          curve: Curves.easeOutCubic,
+          builder: (context, t, child) => Transform.translate(
+            offset: Offset((_forward ? 1 : -1) * 24 * (1 - t), 0),
+            child: Opacity(opacity: t, child: child),
           ),
-        ],
-      ),
+          child: Form(
+            key: _formKey,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Semantics(
+                  header: true,
+                  child: Text(
+                    _steps[_step],
+                    style: textTheme.titleMedium?.copyWith(color: colors.aqua),
+                  ),
+                ),
+                const SizedBox(height: 16),
+                if (_step == 0) ...[
+                  FormField<UserRole>(
+                    initialValue: _role,
+                    autovalidateMode: AutovalidateMode.onUserInteraction,
+                    validator: (value) =>
+                        value == null ? 'Choose your role.' : null,
+                    builder: (field) => Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Wrap(
+                          spacing: 12,
+                          runSpacing: 8,
+                          children: [
+                            for (final role in UserRole.values)
+                              ChoiceChip(
+                                avatar: Icon(
+                                  role == UserRole.fisherman
+                                      ? Icons.sailing_outlined
+                                      : Icons.shopping_basket_outlined,
+                                  color: context.landing.aqua,
+                                  size: 19,
+                                ),
+                                backgroundColor:
+                                    context.landing.inputBackground,
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 12,
+                                  vertical: 10,
+                                ),
+                                label: Text(role.label),
+                                selected: field.value == role,
+                                showCheckmark: false,
+                                selectedColor:
+                                    context.landing.selectedBackground,
+                                labelStyle: TextStyle(
+                                  color: field.value == role
+                                      ? context.landing.primary
+                                      : context.landing.textPrimary,
+                                ),
+                                onSelected: (_) {
+                                  field.didChange(role);
+                                  setState(() {
+                                    _role = role;
+                                    _errorMessage = null;
+                                  });
+                                },
+                              ),
+                          ],
+                        ),
+                        const SizedBox(height: 8),
+                        Text(
+                          switch (_role) {
+                            UserRole.fisherman =>
+                              'Share your catch with local buyers.',
+                            UserRole.buyer =>
+                              'Find fresh catch from local fishermen.',
+                            null => 'Choose Fisherman to sell or Buyer to buy.',
+                          },
+                          style: textTheme.bodySmall?.copyWith(
+                            color: context.landing.textSecondary,
+                          ),
+                        ),
+                        if (field.errorText != null)
+                          Padding(
+                            padding: const EdgeInsets.only(top: 8),
+                            child: Text(
+                              field.errorText!,
+                              style: textTheme.bodySmall?.copyWith(
+                                color: context.landing.error,
+                              ),
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 18),
+                  _pair(
+                    _field(
+                      _firstName,
+                      'First name',
+                      requiredMessage: 'Enter your first name.',
+                      capitalization: TextCapitalization.words,
+                      autofillHints: const [AutofillHints.givenName],
+                    ),
+                    _field(
+                      _lastName,
+                      'Last name',
+                      requiredMessage: 'Enter your last name.',
+                      capitalization: TextCapitalization.words,
+                      autofillHints: const [AutofillHints.familyName],
+                    ),
+                  ),
+                ],
+                if (_step == 1) ...[
+                  _pair(
+                    _field(
+                      _middleName,
+                      'Middle name (optional)',
+                      capitalization: TextCapitalization.words,
+                      autofillHints: const [AutofillHints.middleName],
+                    ),
+                    _field(
+                      _suffix,
+                      'Suffix (optional)',
+                      helperText: 'For example, Jr. or III.',
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+                  _pair(
+                    TextFormField(
+                      controller: _birthDateText,
+                      autovalidateMode: AutovalidateMode.onUserInteraction,
+                      readOnly: true,
+                      onTap: _pickBirthDate,
+                      decoration: const InputDecoration(
+                        labelText: 'Birthdate',
+                        hintText: 'Select your birthdate',
+                        suffixIcon: Icon(
+                          Icons.calendar_today_outlined,
+                          size: 20,
+                        ),
+                      ),
+                      validator: (_) =>
+                          AuthProvider.validateBirthDate(_birthDate),
+                    ),
+                    InputDecorator(
+                      decoration: const InputDecoration(labelText: 'Age'),
+                      child: Text(
+                        age == null
+                            ? 'Calculated from birthdate'
+                            : '$age years old',
+                        style: textTheme.bodyLarge?.copyWith(
+                          color: age == null
+                              ? context.landing.textMuted
+                              : context.landing.textPrimary,
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+                if (_step == 2) ...[
+                  _pair(
+                    _field(
+                      _city,
+                      'City or municipality',
+                      requiredMessage: 'Enter your city or municipality.',
+                      capitalization: TextCapitalization.words,
+                    ),
+                    _field(
+                      _barangay,
+                      'Barangay',
+                      requiredMessage: 'Enter your barangay.',
+                      capitalization: TextCapitalization.words,
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+                  _field(
+                    _addressLine,
+                    'Street, purok or sitio (optional)',
+                    capitalization: TextCapitalization.words,
+                  ),
+                ],
+                if (_last) ...[
+                  _pair(
+                    _field(
+                      _contactNumber,
+                      'Contact number',
+                      helperText: 'For example, 09123456789.',
+                      keyboardType: TextInputType.phone,
+                      autofillHints: const [AutofillHints.telephoneNumber],
+                      validator: (value) =>
+                          AuthProvider.validateContactNumber(value ?? ''),
+                    ),
+                    _field(
+                      _email,
+                      'Email (optional)',
+                      keyboardType: TextInputType.emailAddress,
+                      autofillHints: const [AutofillHints.email],
+                      validator: (value) =>
+                          AuthProvider.validateEmail(value ?? ''),
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+                  _pair(_passwordField(), _passwordField(confirmation: true)),
+                  if (error != null) ...[
+                    const SizedBox(height: 16),
+                    Semantics(
+                      liveRegion: true,
+                      child: Text(
+                        error,
+                        style: textTheme.bodyMedium?.copyWith(
+                          color: context.landing.error,
+                        ),
+                      ),
+                    ),
+                  ],
+                ],
+              ],
+            ),
+          ),
+        ),
+        const SizedBox(height: 24),
+        Wrap(
+          alignment: WrapAlignment.end,
+          spacing: 12,
+          runSpacing: 8,
+          children: [
+            if (_step > 0)
+              OutlinedButton(
+                onPressed: () => _move(-1),
+                child: const Text('Back'),
+              ),
+            FilledButton.icon(
+              onPressed: _submit,
+              iconAlignment: IconAlignment.end,
+              icon: Icon(
+                _last ? Icons.check : Icons.arrow_forward_rounded,
+                size: 18,
+              ),
+              label: Text(_last ? 'Create Account' : 'Next'),
+            ),
+          ],
+        ),
+        const SizedBox(height: 12),
+        Wrap(
+          alignment: WrapAlignment.center,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: [
+            const Text('Already have an account?'),
+            TextButton(
+              onPressed: widget.onLoginPressed,
+              child: const Text('Log In'),
+            ),
+          ],
+        ),
+      ],
     );
   }
 }

@@ -1,3 +1,5 @@
+import 'package:mobile/app/workspace_sidebar.dart';
+
 import 'dart:ui' show ImageFilter;
 
 import 'package:flutter/material.dart';
@@ -129,7 +131,10 @@ class _AuthDialogState extends State<AuthDialog> {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Padding(
+              Container(
+                decoration: WorkspaceAppearance.background(
+                  context.landing.light,
+                ),
                 padding: EdgeInsets.fromLTRB(compact ? 20 : 32, 12, 12, 12),
                 child: Row(
                   children: [
@@ -154,7 +159,7 @@ class _AuthDialogState extends State<AuthDialog> {
               Flexible(
                 child: Scrollbar(
                   controller: _scrollController,
-                  thumbVisibility: true,
+                  thumbVisibility: false,
                   child: SingleChildScrollView(
                     controller: _scrollController,
                     primary: false,
@@ -170,10 +175,8 @@ class _AuthDialogState extends State<AuthDialog> {
                               liveRegion: true,
                               child: Text(
                                 'Account created. Log in to continue.',
-                                style: Theme.of(context)
-                                    .textTheme
-                                    .bodyMedium
-                                    ?.copyWith(color: AppColors.success),
+                                style: Theme.of(context).textTheme.bodyMedium
+                                    ?.copyWith(color: context.landing.success),
                               ),
                             ),
                           ),
@@ -203,6 +206,7 @@ class _AuthDialogState extends State<AuthDialog> {
                                 key: ValueKey(_registerVersion),
                                 authProvider: widget.authProvider,
                                 onRegistrationSuccess: _onRegistered,
+                                onStepChanged: _scrollToTop,
                                 onLoginPressed: () =>
                                     _switchMode(AuthDialogMode.login),
                               ),

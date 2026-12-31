@@ -1,3 +1,4 @@
+import 'package:mobile/app/workspace_sidebar.dart';
 import 'package:flutter/material.dart';
 
 import '../constants/app_colors.dart';
@@ -5,10 +6,7 @@ import '../models/app_user.dart';
 
 /// A role-specific walkthrough. Previews do not create accounts or orders.
 class LandingHowItWorks extends StatefulWidget {
-  const LandingHowItWorks({
-    super.key,
-    required this.onGetStartedPressed,
-  });
+  const LandingHowItWorks({super.key, required this.onGetStartedPressed});
 
   final VoidCallback onGetStartedPressed;
 
@@ -24,19 +22,22 @@ class _LandingHowItWorksState extends State<LandingHowItWorks> {
   static const _fishermanSteps = [
     _GuideStep(
       title: 'Create your account',
-      description: 'Choose Fisherman when registering. Add your contact number '
+      description:
+          'Choose Fisherman when registering. Add your contact number '
           'and location so buyers know which community you serve.',
       note: 'Your contact number helps buyers reach you.',
     ),
     _GuideStep(
       title: 'Share your catch',
-      description: 'Add catch photos, the fish name, price, available quantity, '
+      description:
+          'Add catch photos, the fish name, price, available quantity, '
           'and pickup details. Keep availability up to date.',
       note: 'Clear catch details help buyers plan their purchase.',
     ),
     _GuideStep(
       title: 'Confirm and arrange pickup',
-      description: 'Review reservation requests and confirm those you can '
+      description:
+          'Review reservation requests and confirm those you can '
           'fulfill. Agree on the pickup details with your buyer.',
       note: 'A request needs your confirmation before pickup.',
     ),
@@ -45,27 +46,29 @@ class _LandingHowItWorksState extends State<LandingHowItWorks> {
   static const _buyerSteps = [
     _GuideStep(
       title: 'Create your account',
-      description: 'Choose Buyer when registering. Add your contact number '
+      description:
+          'Choose Buyer when registering. Add your contact number '
           'and location to connect with local fishermen.',
       note: 'Email is optional when creating your account.',
     ),
     _GuideStep(
       title: 'Find a local catch',
-      description: 'Browse catches near you. Check the price, quantity, '
+      description:
+          'Browse catches near you. Check the price, quantity, '
           'and pickup location, or ask the fisherman for more details.',
       note: 'Check availability before requesting a reservation.',
     ),
     _GuideStep(
       title: 'Request a reservation',
-      description: 'Choose your quantity and preferred pickup time. Send your '
+      description:
+          'Choose your quantity and preferred pickup time. Send your '
           'request and wait for the fisherman to confirm the arrangement.',
       note: 'Sending a request does not automatically confirm your order.',
     ),
   ];
 
-  List<_GuideStep> get _steps => _selectedRole == UserRole.fisherman
-      ? _fishermanSteps
-      : _buyerSteps;
+  List<_GuideStep> get _steps =>
+      _selectedRole == UserRole.fisherman ? _fishermanSteps : _buyerSteps;
 
   void _selectRole(UserRole role) {
     if (_selectedRole == role) return;
@@ -103,15 +106,15 @@ class _LandingHowItWorksState extends State<LandingHowItWorks> {
         final horizontalPadding = width >= 1200
             ? 48.0
             : width >= 600
-                ? 32.0
-                : 20.0;
+            ? 32.0
+            : 20.0;
 
-        return ColoredBox(
-          color: AppColors.background,
+        return DecoratedBox(
+          decoration: WorkspaceAppearance.background(context.landing.light),
           child: Padding(
             padding: EdgeInsets.symmetric(
               horizontal: horizontalPadding,
-              vertical: width >= 900 ? 80 : 48,
+              vertical: width >= 900 ? 56 : 40,
             ),
             child: Center(
               heightFactor: 1,
@@ -127,10 +130,10 @@ class _LandingHowItWorksState extends State<LandingHowItWorks> {
                     return Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        const Text(
+                        Text(
                           'HOW IT WORKS',
                           style: TextStyle(
-                            color: AppColors.primary,
+                            color: context.landing.primary,
                             fontSize: 12,
                             fontWeight: FontWeight.w700,
                             letterSpacing: 1.5,
@@ -142,7 +145,7 @@ class _LandingHowItWorksState extends State<LandingHowItWorks> {
                           child: Text(
                             'From fresh catch to confirmed pickup.',
                             style: TextStyle(
-                              color: AppColors.textPrimary,
+                              color: context.landing.textPrimary,
                               fontSize: wide ? 40 : 30,
                               fontWeight: FontWeight.w700,
                               height: 1.2,
@@ -151,10 +154,10 @@ class _LandingHowItWorksState extends State<LandingHowItWorks> {
                           ),
                         ),
                         const SizedBox(height: 14),
-                        const Text(
+                        Text(
                           'Choose your role and explore each step.',
                           style: TextStyle(
-                            color: AppColors.textSecondary,
+                            color: context.landing.textSecondary,
                             fontSize: 17,
                             height: 1.6,
                           ),
@@ -166,16 +169,32 @@ class _LandingHowItWorksState extends State<LandingHowItWorks> {
                           children: [
                             for (final role in UserRole.values)
                               ChoiceChip(
-                                label: Text(role == UserRole.fisherman
-                                    ? 'I’m a fisherman'
-                                    : 'I’m a buyer'),
+                                avatar: Icon(
+                                  role == UserRole.fisherman
+                                      ? Icons.sailing_outlined
+                                      : Icons.shopping_basket_outlined,
+                                  color: context.landing.aqua,
+                                  size: 19,
+                                ),
+                                backgroundColor:
+                                    context.landing.inputBackground,
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 12,
+                                  vertical: 10,
+                                ),
+                                label: Text(
+                                  role == UserRole.fisherman
+                                      ? 'I’m a fisherman'
+                                      : 'I’m a buyer',
+                                ),
                                 selected: _selectedRole == role,
                                 showCheckmark: false,
-                                selectedColor: AppColors.selectedBackground,
+                                selectedColor:
+                                    context.landing.selectedBackground,
                                 labelStyle: TextStyle(
                                   color: _selectedRole == role
-                                      ? AppColors.primary
-                                      : AppColors.textPrimary,
+                                      ? context.landing.primary
+                                      : context.landing.textPrimary,
                                 ),
                                 onSelected: (_) => _selectRole(role),
                               ),
@@ -214,9 +233,9 @@ class _LandingHowItWorksState extends State<LandingHowItWorks> {
             ),
           ),
           if (index < _steps.length - 1)
-            const SizedBox(
+            SizedBox(
               width: 32,
-              child: Divider(color: AppColors.border, thickness: 1),
+              child: Divider(color: context.landing.border, thickness: 1),
             ),
         ],
       ],
@@ -243,7 +262,7 @@ class _LandingHowItWorksState extends State<LandingHowItWorks> {
               child: _animatedDetail(index, wide: false),
             ),
           if (index < _steps.length - 1)
-            const Divider(color: AppColors.divider, height: 20),
+            Divider(color: context.landing.divider, height: 20),
         ],
       ],
     );
@@ -256,10 +275,7 @@ class _LandingHowItWorksState extends State<LandingHowItWorks> {
       duration: MediaQuery.disableAnimationsOf(context)
           ? Duration.zero
           : const Duration(milliseconds: 180),
-      builder: (context, value, child) => Opacity(
-        opacity: value,
-        child: child,
-      ),
+      builder: (context, value, child) => Opacity(opacity: value, child: child),
       child: _detail(index, wide: wide),
     );
   }
@@ -271,8 +287,8 @@ class _LandingHowItWorksState extends State<LandingHowItWorks> {
       children: [
         Text(
           'STEP 0${index + 1} / 03',
-          style: const TextStyle(
-            color: AppColors.primary,
+          style: TextStyle(
+            color: context.landing.primary,
             fontSize: 12,
             fontWeight: FontWeight.w700,
             letterSpacing: 1.4,
@@ -284,8 +300,8 @@ class _LandingHowItWorksState extends State<LandingHowItWorks> {
             header: true,
             child: Text(
               step.title,
-              style: const TextStyle(
-                color: AppColors.textPrimary,
+              style: TextStyle(
+                color: context.landing.textPrimary,
                 fontSize: 30,
                 fontWeight: FontWeight.w600,
                 height: 1.25,
@@ -296,8 +312,8 @@ class _LandingHowItWorksState extends State<LandingHowItWorks> {
         const SizedBox(height: 18),
         Text(
           step.description,
-          style: const TextStyle(
-            color: AppColors.textPrimary,
+          style: TextStyle(
+            color: context.landing.textPrimary,
             fontSize: 17,
             height: 1.7,
           ),
@@ -305,8 +321,8 @@ class _LandingHowItWorksState extends State<LandingHowItWorks> {
         const SizedBox(height: 18),
         Text(
           step.note,
-          style: const TextStyle(
-            color: AppColors.textSecondary,
+          style: TextStyle(
+            color: context.landing.textSecondary,
             fontSize: 15,
             height: 1.6,
           ),
@@ -317,9 +333,9 @@ class _LandingHowItWorksState extends State<LandingHowItWorks> {
     return Container(
       padding: EdgeInsets.all(wide ? 32 : 20),
       decoration: BoxDecoration(
-        color: AppColors.surface,
+        color: context.landing.surface,
         borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: AppColors.divider),
+        border: Border.all(color: context.landing.divider),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -342,7 +358,7 @@ class _LandingHowItWorksState extends State<LandingHowItWorks> {
             _GuidePreview(role: _selectedRole, step: index),
           ],
           const SizedBox(height: 28),
-          const Divider(color: AppColors.divider, height: 1),
+          Divider(color: context.landing.divider, height: 1),
           const SizedBox(height: 20),
           Wrap(
             spacing: 16,
@@ -352,8 +368,7 @@ class _LandingHowItWorksState extends State<LandingHowItWorks> {
             children: [
               if (index > 0)
                 TextButton(
-                  onPressed: () =>
-                      _selectStep(index - 1, scrollToStep: !wide),
+                  onPressed: () => _selectStep(index - 1, scrollToStep: !wide),
                   child: const Text('Previous step'),
                 ),
               FilledButton(
@@ -393,14 +408,14 @@ class _StepButton extends StatelessWidget {
       label: 'Step $number: $title',
       child: Material(
         color: selected
-            ? AppColors.selectedBackground
+            ? context.landing.selectedBackground
             : Colors.transparent,
         borderRadius: BorderRadius.circular(12),
         child: InkWell(
           onTap: onPressed,
           borderRadius: BorderRadius.circular(12),
-          hoverColor: AppColors.selectedBackground,
-          focusColor: AppColors.headerStart,
+          hoverColor: context.landing.selectedBackground,
+          focusColor: context.landing.border,
           child: ExcludeSemantics(
             child: Padding(
               padding: const EdgeInsets.all(16),
@@ -413,8 +428,8 @@ class _StepButton extends StatelessWidget {
                     decoration: BoxDecoration(
                       shape: BoxShape.circle,
                       color: selected
-                          ? AppColors.primary
-                          : AppColors.surfaceElevated,
+                          ? context.landing.primary
+                          : context.landing.surfaceElevated,
                     ),
                     child: MediaQuery.withClampedTextScaling(
                       maxScaleFactor: 1.2,
@@ -422,8 +437,8 @@ class _StepButton extends StatelessWidget {
                         '0$number',
                         style: TextStyle(
                           color: selected
-                              ? AppColors.textOnPrimary
-                              : AppColors.textSecondary,
+                              ? context.landing.textOnPrimary
+                              : context.landing.textSecondary,
                           fontSize: 14,
                           fontWeight: FontWeight.w700,
                         ),
@@ -436,8 +451,8 @@ class _StepButton extends StatelessWidget {
                       title,
                       style: TextStyle(
                         color: selected
-                            ? AppColors.primary
-                            : AppColors.textSecondary,
+                            ? context.landing.primary
+                            : context.landing.textSecondary,
                         fontSize: 17,
                         fontWeight: FontWeight.w600,
                         height: 1.4,
@@ -464,55 +479,82 @@ class _GuidePreview extends StatelessWidget {
   Widget build(BuildContext context) {
     final fisherman = role == UserRole.fisherman;
     final title = switch (step) {
-      0 => 'Your local connection starts here',
+      0 => fisherman ? 'Juan Dela Cruz' : 'Maria Santos',
       1 => 'Bangus',
       _ => '2 kg of Bangus',
     };
     final fields = switch (step) {
       0 => {
-          'Name': fisherman ? 'Juan Dela Cruz' : 'Maria Santos',
-          'Role': role.label,
-          'Contact': '09•• ••• ••••',
-          'Location': 'Barangay 9, Cabadbaran City',
-        },
+        'Role': role.label,
+        'Contact': '09•• ••• ••••',
+        'Location': 'Barangay 9, Cabadbaran City',
+      },
       1 => {
-          'Price': '₱180 / kg',
-          'Available': '20 kg',
-          'Pickup': 'Barangay 9 landing area',
-        },
+        'Price': '₱180 / kg',
+        'Available': '20 kg',
+        'Pickup': 'Barangay 9 landing area',
+      },
       _ => {
-          (fisherman ? 'Buyer' : 'Fisherman'):
-              fisherman ? 'Maria Santos' : 'Juan Dela Cruz',
-          'Quantity': '2 kg',
-          'Total': '₱360',
-          'Pickup': 'To be agreed with the fisherman',
-        },
+        (fisherman ? 'Buyer' : 'Fisherman'): fisherman
+            ? 'Maria Santos'
+            : 'Juan Dela Cruz',
+        'Quantity': '2 kg',
+        'Total': '₱360',
+        'Pickup': 'To be agreed with the fisherman',
+      },
     };
 
     return Container(
       padding: const EdgeInsets.all(24),
       decoration: BoxDecoration(
-        color: AppColors.headerEnd,
+        color: context.landing.inputBackground,
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: AppColors.headerStart),
+        border: Border.all(color: context.landing.border),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          const Text(
-            'EXAMPLE',
-            style: TextStyle(
-              color: AppColors.textSecondary,
-              fontSize: 11,
-              fontWeight: FontWeight.w600,
-              letterSpacing: 1.5,
-            ),
+          Row(
+            children: [
+              if (step == 1)
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(12),
+                  child: Image.asset(
+                    'assets/images/catches/bangus_1.jpg',
+                    width: 68,
+                    height: 54,
+                    fit: BoxFit.cover,
+                    errorBuilder: (_, _, _) => const Icon(Icons.set_meal),
+                  ),
+                )
+              else
+                CircleAvatar(
+                  radius: 24,
+                  backgroundColor: context.landing.selectedBackground,
+                  child: step == 0
+                      ? Text(
+                          fisherman ? 'JD' : 'MS',
+                          style: TextStyle(color: context.landing.aqua),
+                        )
+                      : Icon(Icons.receipt_long, color: context.landing.aqua),
+                ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Text(
+                  ['Sample profile', 'Sample listing', 'Sample request'][step],
+                  style: TextStyle(
+                    color: context.landing.aqua,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ),
+            ],
           ),
-          const SizedBox(height: 18),
+          const SizedBox(height: 12),
           Text(
             title,
-            style: const TextStyle(
-              color: AppColors.textPrimary,
+            style: TextStyle(
+              color: context.landing.textPrimary,
               fontSize: 23,
               fontWeight: FontWeight.w600,
               height: 1.3,
@@ -524,17 +566,18 @@ class _GuidePreview extends StatelessWidget {
               padding: const EdgeInsets.only(bottom: 14),
               child: _PreviewRow(label: entry.key, value: entry.value),
             ),
-          const Divider(color: AppColors.headerStart, height: 20),
+          Divider(color: context.landing.border, height: 20),
           Text(
             switch (step) {
               0 => 'Email is optional.',
               1 => 'Available for reservation requests',
-              _ => fisherman
-                  ? 'Awaiting your confirmation'
-                  : 'Waiting for the fisherman’s confirmation',
+              _ =>
+                fisherman
+                    ? 'Awaiting your confirmation'
+                    : 'Waiting for the fisherman’s confirmation',
             },
-            style: const TextStyle(
-              color: AppColors.primary,
+            style: TextStyle(
+              color: context.landing.primary,
               fontSize: 14,
               fontWeight: FontWeight.w500,
               height: 1.5,
@@ -554,13 +597,13 @@ class _PreviewRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    const labelStyle = TextStyle(
-      color: AppColors.textSecondary,
+    final labelStyle = TextStyle(
+      color: context.landing.textSecondary,
       fontSize: 14,
       height: 1.5,
     );
-    const valueStyle = TextStyle(
-      color: AppColors.textPrimary,
+    final valueStyle = TextStyle(
+      color: context.landing.textPrimary,
       fontSize: 15,
       fontWeight: FontWeight.w500,
       height: 1.5,
