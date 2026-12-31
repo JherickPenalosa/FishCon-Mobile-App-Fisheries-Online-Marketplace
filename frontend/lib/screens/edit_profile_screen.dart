@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
-import '../constants/app_colors.dart';
+import 'package:mobile/constants/app_colors.dart';
+
 import '../models/app_user.dart';
 import '../providers/auth_provider.dart';
 
@@ -69,11 +70,11 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
   }
 
   bool get _canEdit =>
-    !_sessionInvalid &&
-    identical(widget.authProvider, _provider) &&
-    _original != null &&
-    _provider.currentUser?.id == _original.id;
-    
+      !_sessionInvalid &&
+      identical(widget.authProvider, _provider) &&
+      _original != null &&
+      _provider.currentUser?.id == _original.id;
+
   bool get _credentialsChanged {
     final current = _provider.currentUser;
     if (current == null || !_canEdit) {
@@ -249,8 +250,8 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
       width: double.infinity,
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
-        color: AppColors.surface,
-        border: Border.all(color: AppColors.divider),
+        color: context.fishColors.surface,
+        border: Border.all(color: context.fishColors.divider),
         borderRadius: BorderRadius.circular(16),
       ),
       child: Column(
@@ -258,13 +259,13 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
         children: [
           Row(
             children: [
-              Icon(icon, color: AppColors.primary, size: 22),
+              Icon(icon, color: context.fishColors.primary, size: 22),
               const SizedBox(width: 10),
               Expanded(
                 child: Text(
                   title,
-                  style: const TextStyle(
-                    color: AppColors.textPrimary,
+                  style: TextStyle(
+                    color: context.fishColors.textPrimary,
                     fontSize: 18,
                     fontWeight: FontWeight.w600,
                   ),
@@ -299,9 +300,12 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        const Text(
+        Text(
           'Changing your login contact number or email requires your current password.',
-          style: TextStyle(color: AppColors.textSecondary, height: 1.5),
+          style: TextStyle(
+            color: context.fishColors.textSecondary,
+            height: 1.5,
+          ),
         ),
         if (_credentialsChanged) ...[
           const SizedBox(height: 12),
@@ -370,28 +374,30 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    Align(
-                      alignment: Alignment.centerLeft,
-                      child: TextButton.icon(
-                        onPressed: _cancel,
-                        icon: const Icon(Icons.arrow_back),
-                        label: const Text('Back to profile'),
+                    if (MediaQuery.sizeOf(context).width < 900) ...[
+                      Align(
+                        alignment: Alignment.centerLeft,
+                        child: TextButton.icon(
+                          onPressed: _cancel,
+                          icon: const Icon(Icons.arrow_back),
+                          label: const Text('Back to profile'),
+                        ),
                       ),
-                    ),
-                    const SizedBox(height: 12),
-                    const Text(
-                      'Edit profile',
-                      style: TextStyle(
-                        color: AppColors.textPrimary,
-                        fontSize: 28,
-                        fontWeight: FontWeight.w700,
+                      const SizedBox(height: 12),
+                      Text(
+                        'Edit profile',
+                        style: TextStyle(
+                          color: context.fishColors.textPrimary,
+                          fontSize: 28,
+                          fontWeight: FontWeight.w700,
+                        ),
                       ),
-                    ),
-                    const SizedBox(height: 8),
-                    const Text(
+                      const SizedBox(height: 8),
+                    ],
+                    Text(
                       'Keep your personal, contact and address information up to date. Fields marked * are required.',
                       style: TextStyle(
-                        color: AppColors.textSecondary,
+                        color: context.fishColors.textSecondary,
                         height: 1.5,
                       ),
                     ),
@@ -453,10 +459,10 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                           capitalized: true,
                         ),
                       ],
-                      footer: const Text(
+                      footer: Text(
                         'Your city and barangay are used to match future nearby catch notifications.',
                         style: TextStyle(
-                          color: AppColors.textSecondary,
+                          color: context.fishColors.textSecondary,
                           height: 1.5,
                         ),
                       ),
@@ -488,8 +494,8 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                     const SizedBox(height: 16),
                     Text(
                       'Account role: ${original.role.label} · Account ID: ${original.id}\nThese values cannot be changed.',
-                      style: const TextStyle(
-                        color: AppColors.textSecondary,
+                      style: TextStyle(
+                        color: context.fishColors.textSecondary,
                         height: 1.5,
                       ),
                     ),
@@ -499,7 +505,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                         liveRegion: true,
                         child: Text(
                           _error!,
-                          style: const TextStyle(color: AppColors.error),
+                          style: TextStyle(color: context.fishColors.error),
                         ),
                       ),
                     ],
