@@ -1,9 +1,9 @@
 import 'package:flutter/foundation.dart';
 
-import '../data/sample_catches.dart';
 import '../models/app_notification.dart';
 import '../models/app_user.dart';
 import '../models/catch_listing.dart';
+import '../repositories/repository.dart';
 import 'auth_provider.dart';
 import 'notifications_provider.dart';
 
@@ -12,6 +12,7 @@ import 'notifications_provider.dart';
 /// Methods return null on success or an error message on failure.
 class CatchesProvider extends ChangeNotifier {
   CatchesProvider({
+    required this._listings,
     required this.authProvider,
     required this.notificationsProvider,
   });
@@ -19,27 +20,14 @@ class CatchesProvider extends ChangeNotifier {
   final AuthProvider authProvider;
   final NotificationsProvider notificationsProvider;
 
-  final List<CatchListing> _listings =
-      SampleCatches.createWorkingCopy();
+  final Repository<CatchListing> _listings;
 
-  int _nextListingNumber = 1;
-
-  CatchListing? listingById(String listingId) {
-    for (final listing in _listings) {
-      if (listing.id == listingId) {
-        return listing;
-      }
-    }
-
-    return null;
-  }
+  CatchListing? listingById(String listingId) => _listings.find(listingId);
 
   /// Includes all of the fisherman's posts, regardless of availability.
   List<CatchListing> listingsFor(String fishermanId) {
     return _sorted(
-      _listings.where(
-        (listing) => listing.fishermanId == fishermanId,
-      ),
+      _listings.values.where((listing) => listing.fishermanId == fishermanId),
     );
   }
 
@@ -55,7 +43,7 @@ class CatchesProvider extends ChangeNotifier {
     final selectedCity = location.trim().toLowerCase();
 
     return _sorted(
-      _listings.where((listing) {
+      _listings.values.where((listing) {
         return !listing.isUnavailable &&
             (search.isEmpty ||
                 listing.fishName.toLowerCase().contains(search)) &&
@@ -97,7 +85,7 @@ class CatchesProvider extends ChangeNotifier {
     }
 
     final listing = CatchListing(
-      id: 'catch_registered_${_nextListingNumber++}',
+      id: _listings.nextId(),
       fishermanId: owner.id,
       fishName: fishName.trim(),
       pricePerKg: _roundTwo(pricePerKg),
@@ -133,13 +121,11 @@ class CatchesProvider extends ChangeNotifier {
     required String notes,
     required List<String> photoPaths,
   }) {
-    final index = _indexOf(listingId);
+    final current = listingById(listingId);
 
-    if (index == -1) {
+    if (current == null) {
       return 'This catch listing is no longer available.';
     }
-
-    final current = _listings[index];
 
     if (!owner.isFisherman || current.fishermanId != owner.id) {
       return 'You can only edit your own catch listings.';
@@ -168,17 +154,19 @@ class CatchesProvider extends ChangeNotifier {
           'and sold quantity of $committedQuantity kg.';
     }
 
-    _listings[index] = current.copyWith(
-      fishName: fishName.trim(),
-      pricePerKg: _roundTwo(pricePerKg),
-      totalQuantityKg: _roundTwo(totalQuantityKg),
-      pickupLocation: pickupLocation.trim(),
-      city: city.trim(),
-      barangay: barangay.trim(),
-      arrivalStatus: arrivalStatus,
-      arrivalAt: arrivalAt,
-      notes: notes.trim(),
-      photoPaths: photoPaths,
+    _listings.update(
+      current.copyWith(
+        fishName: fishName.trim(),
+        pricePerKg: _roundTwo(pricePerKg),
+        totalQuantityKg: _roundTwo(totalQuantityKg),
+        pickupLocation: pickupLocation.trim(),
+        city: city.trim(),
+        barangay: barangay.trim(),
+        arrivalStatus: arrivalStatus,
+        arrivalAt: arrivalAt,
+        notes: notes.trim(),
+        photoPaths: photoPaths,
+      ),
     );
 
     notifyListeners();
@@ -190,13 +178,11 @@ class CatchesProvider extends ChangeNotifier {
     required String listingId,
     required bool isUnavailable,
   }) {
-    final index = _indexOf(listingId);
+    final current = listingById(listingId);
 
-    if (index == -1) {
+    if (current == null) {
       return 'This catch listing is no longer available.';
     }
-
-    final current = _listings[index];
 
     if (!owner.isFisherman || current.fishermanId != owner.id) {
       return 'You can only manage your own catch listings.';
@@ -207,37 +193,29 @@ class CatchesProvider extends ChangeNotifier {
     }
 
     // Existing reservations remain intact when a listing is hidden.
-    _listings[index] = current.copyWith(
-      isUnavailable: isUnavailable,
-    );
+    _listings.update(current.copyWith(isUnavailable: isUnavailable));
 
     notifyListeners();
     return null;
   }
 
-  String? deleteCatch({
-    required AppUser owner,
-    required String listingId,
-  }) {
-    final index = _indexOf(listingId);
+  String? deleteCatch({required AppUser owner, required String listingId}) {
+    final current = listingById(listingId);
 
-    if (index == -1) {
+    if (current == null) {
       return 'This catch listing is no longer available.';
     }
-
-    final current = _listings[index];
 
     if (!owner.isFisherman || current.fishermanId != owner.id) {
       return 'You can only delete your own catch listings.';
     }
 
-    if (current.reservedQuantityKg > 0 ||
-        current.soldQuantityKg > 0) {
+    if (current.reservedQuantityKg > 0 || current.soldQuantityKg > 0) {
       return 'Keep listings with reserved or sold quantities '
           'for transaction records. You can mark them unavailable.';
     }
 
-    _listings.removeAt(index);
+    _listings.delete(listingId);
     notifyListeners();
     return null;
   }
@@ -249,9 +227,9 @@ class CatchesProvider extends ChangeNotifier {
     required String listingId,
     required double quantityKg,
   }) {
-    final index = _indexOf(listingId);
+    final current = listingById(listingId);
 
-    if (index == -1) {
+    if (current == null) {
       return 'This catch listing is no longer available.';
     }
 
@@ -259,20 +237,17 @@ class CatchesProvider extends ChangeNotifier {
       return 'Enter a positive quantity with up to 2 decimal places.';
     }
 
-    final current = _listings[index];
-
     if (!current.canOrder) {
       return 'This catch is not currently available for ordering.';
     }
 
-    if (_roundTwo(quantityKg) >
-        _roundTwo(current.availableQuantityKg)) {
+    if (_roundTwo(quantityKg) > _roundTwo(current.availableQuantityKg)) {
       return 'There is not enough available quantity.';
     }
 
-    _listings[index] = current.copyWith(
-      reservedQuantityKg: _roundTwo(
-        current.reservedQuantityKg + quantityKg,
+    _listings.update(
+      current.copyWith(
+        reservedQuantityKg: _roundTwo(current.reservedQuantityKg + quantityKg),
       ),
     );
 
@@ -309,9 +284,9 @@ class CatchesProvider extends ChangeNotifier {
     required double quantityKg,
     required bool completeSale,
   }) {
-    final index = _indexOf(listingId);
+    final current = listingById(listingId);
 
-    if (index == -1) {
+    if (current == null) {
       return 'This catch listing is no longer available.';
     }
 
@@ -319,20 +294,17 @@ class CatchesProvider extends ChangeNotifier {
       return 'Enter a positive quantity with up to 2 decimal places.';
     }
 
-    final current = _listings[index];
-
-    if (_roundTwo(quantityKg) >
-        _roundTwo(current.reservedQuantityKg)) {
+    if (_roundTwo(quantityKg) > _roundTwo(current.reservedQuantityKg)) {
       return 'The quantity exceeds the reserved stock.';
     }
 
-    _listings[index] = current.copyWith(
-      reservedQuantityKg: _roundTwo(
-        current.reservedQuantityKg - quantityKg,
+    _listings.update(
+      current.copyWith(
+        reservedQuantityKg: _roundTwo(current.reservedQuantityKg - quantityKg),
+        soldQuantityKg: completeSale
+            ? _roundTwo(current.soldQuantityKg + quantityKg)
+            : current.soldQuantityKg,
       ),
-      soldQuantityKg: completeSale
-          ? _roundTwo(current.soldQuantityKg + quantityKg)
-          : current.soldQuantityKg,
     );
 
     notifyListeners();
@@ -360,7 +332,8 @@ class CatchesProvider extends ChangeNotifier {
     final quantity = listing.availableQuantityKg.toStringAsFixed(2);
     final arrival = _arrivalSummary(listing);
 
-    final smsMessage = 'FishCon: ${owner.fullName} posted '
+    final smsMessage =
+        'FishCon: ${owner.fullName} posted '
         '${listing.fishName}, PHP $price/kg, $quantity kg available. '
         '$arrival. Pickup: ${listing.pickupLocation}, '
         '${listing.barangay}, ${listing.city}. '
@@ -375,7 +348,8 @@ class CatchesProvider extends ChangeNotifier {
         recipientId: buyer.id,
         type: NotificationType.newCatch,
         title: 'New catch in your barangay',
-        message: '${owner.fullName} posted ${listing.fishName} '
+        message:
+            '${owner.fullName} posted ${listing.fishName} '
             'at ₱$price/kg. $quantity kg available. $arrival. '
             'Tap to view details and request a reservation.',
         destination: NotificationDestination.catchListing,
@@ -457,12 +431,6 @@ class CatchesProvider extends ChangeNotifier {
 
   double _roundTwo(double value) {
     return (value * 100).roundToDouble() / 100;
-  }
-
-  int _indexOf(String listingId) {
-    return _listings.indexWhere(
-      (listing) => listing.id == listingId,
-    );
   }
 
   List<CatchListing> _sorted(Iterable<CatchListing> listings) {

@@ -3,6 +3,7 @@ import 'package:flutter/foundation.dart';
 import '../models/app_notification.dart';
 import '../models/chat_conversation.dart';
 import '../models/chat_message.dart';
+import '../repositories/repository.dart';
 import 'auth_provider.dart';
 import 'notifications_provider.dart';
 
@@ -11,6 +12,8 @@ import 'notifications_provider.dart';
 /// Account checks use the currently logged-in user.
 class MessagesProvider extends ChangeNotifier {
   MessagesProvider({
+    required this._conversations,
+    required this._messages,
     required this._authProvider,
     required this._notificationsProvider,
   });
@@ -18,20 +21,15 @@ class MessagesProvider extends ChangeNotifier {
   final AuthProvider _authProvider;
   final NotificationsProvider _notificationsProvider;
 
-  final List<ChatConversation> _conversations = [];
-  final List<ChatMessage> _messages = [];
-
-  int _nextConversationNumber = 1;
-  int _nextMessageNumber = 1;
+  final Repository<ChatConversation> _conversations;
+  final Repository<ChatMessage> _messages;
 
   static const int maxMessageLength = 2000;
 
   /// Starts a conversation or reuses the existing account pair.
   ///
   /// The calling screen should catch errors and display feedback.
-  ChatConversation startConversation({
-    required String recipientId,
-  }) {
+  ChatConversation startConversation({required String recipientId}) {
     final sender = _authProvider.currentUser;
 
     if (sender == null) {
@@ -46,14 +44,14 @@ class MessagesProvider extends ChangeNotifier {
       throw ArgumentError('This account is no longer available.');
     }
 
-    for (final conversation in _conversations) {
+    for (final conversation in _conversations.values) {
       if (conversation.connectsUsers(sender.id, recipientId)) {
         return conversation;
       }
     }
 
     final conversation = ChatConversation(
-      id: 'conversation_${_nextConversationNumber++}',
+      id: _conversations.nextId(),
       firstParticipantId: sender.id,
       secondParticipantId: recipientId,
       createdAt: DateTime.now(),
@@ -73,14 +71,10 @@ class MessagesProvider extends ChangeNotifier {
       return null;
     }
 
-    for (final conversation in _conversations) {
-      if (conversation.id == conversationId &&
-          conversation.involvesUser(user.id)) {
-        return conversation;
-      }
-    }
-
-    return null;
+    final conversation = _conversations.find(conversationId);
+    return conversation != null && conversation.involvesUser(user.id)
+        ? conversation
+        : null;
   }
 
   /// Lists the current account's conversations, most recently active first.
@@ -91,13 +85,11 @@ class MessagesProvider extends ChangeNotifier {
       return const <ChatConversation>[];
     }
 
-    final result = _conversations
+    final result = _conversations.values
         .where((conversation) => conversation.involvesUser(user.id))
         .toList();
 
-    result.sort(
-      (a, b) => _lastActivityFor(b).compareTo(_lastActivityFor(a)),
-    );
+    result.sort((a, b) => _lastActivityFor(b).compareTo(_lastActivityFor(a)));
 
     return List<ChatConversation>.unmodifiable(result);
   }
@@ -110,7 +102,7 @@ class MessagesProvider extends ChangeNotifier {
 
     // Messages are appended when sent, preserving their sequence.
     return List<ChatMessage>.unmodifiable(
-      _messages.where(
+      _messages.values.where(
         (message) => message.conversationId == conversationId,
       ),
     );
@@ -131,12 +123,14 @@ class MessagesProvider extends ChangeNotifier {
       return 0;
     }
 
-    return _messages.where(
-      (message) =>
-          message.conversationId == conversationId &&
-          message.recipientId == user.id &&
-          message.isUnread,
-    ).length;
+    return _messages.values
+        .where(
+          (message) =>
+              message.conversationId == conversationId &&
+              message.recipientId == user.id &&
+              message.isUnread,
+        )
+        .length;
   }
 
   int get totalUnreadCount {
@@ -146,17 +140,13 @@ class MessagesProvider extends ChangeNotifier {
       return 0;
     }
 
-    return _messages.where(
-      (message) =>
-          message.recipientId == user.id && message.isUnread,
-    ).length;
+    return _messages.values
+        .where((message) => message.recipientId == user.id && message.isUnread)
+        .length;
   }
 
   /// Returns null on success or an error message on failure.
-  String? sendMessage({
-    required String conversationId,
-    required String text,
-  }) {
+  String? sendMessage({required String conversationId, required String text}) {
     final sender = _authProvider.currentUser;
 
     if (sender == null) {
@@ -181,13 +171,12 @@ class MessagesProvider extends ChangeNotifier {
 
     final recipientId = conversation.otherParticipantId(sender.id);
 
-    if (recipientId == null ||
-        _authProvider.userById(recipientId) == null) {
+    if (recipientId == null || _authProvider.userById(recipientId) == null) {
       return 'The recipient is no longer available.';
     }
 
     final message = ChatMessage(
-      id: 'message_${_nextMessageNumber++}',
+      id: _messages.nextId(),
       conversationId: conversation.id,
       senderId: sender.id,
       recipientId: recipientId,
@@ -224,13 +213,11 @@ class MessagesProvider extends ChangeNotifier {
     final now = DateTime.now();
     bool messagesChanged = false;
 
-    for (int index = 0; index < _messages.length; index++) {
-      final message = _messages[index];
-
+    for (final message in _messages.values.toList()) {
       if (message.conversationId == conversationId &&
           message.recipientId == user.id &&
           message.isUnread) {
-        _messages[index] = message.copyWith(readAt: now);
+        _messages.update(message.copyWith(readAt: now));
         messagesChanged = true;
       }
     }
@@ -258,19 +245,14 @@ class MessagesProvider extends ChangeNotifier {
   }
 
   ChatMessage? _lastMessageIn(String conversationId) {
-    for (int index = _messages.length - 1; index >= 0; index--) {
-      final message = _messages[index];
-
-      if (message.conversationId == conversationId) {
-        return message;
-      }
+    ChatMessage? latest;
+    for (final message in _messages.values) {
+      if (message.conversationId == conversationId) latest = message;
     }
-
-    return null;
+    return latest;
   }
 
   DateTime _lastActivityFor(ChatConversation conversation) {
-    return _lastMessageIn(conversation.id)?.createdAt ??
-        conversation.createdAt;
+    return _lastMessageIn(conversation.id)?.createdAt ?? conversation.createdAt;
   }
 }

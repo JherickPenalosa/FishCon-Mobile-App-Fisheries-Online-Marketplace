@@ -1,12 +1,12 @@
 import 'package:flutter/foundation.dart';
 
 import '../models/app_notification.dart';
+import '../repositories/repository.dart';
 
 /// Manages account-specific notifications during the current session.
 class NotificationsProvider extends ChangeNotifier {
-  final List<AppNotification> _notifications = [];
-
-  int _nextNotificationNumber = 1;
+  NotificationsProvider({required this._notifications});
+  final Repository<AppNotification> _notifications;
 
   /// Returns the account's notifications, newest first.
   ///
@@ -15,7 +15,7 @@ class NotificationsProvider extends ChangeNotifier {
     String userId, {
     bool unreadOnly = false,
   }) {
-    final result = _notifications.where((notification) {
+    final result = _notifications.values.where((notification) {
       return notification.recipientId == userId &&
           (!unreadOnly || notification.isUnread);
     }).toList();
@@ -26,9 +26,8 @@ class NotificationsProvider extends ChangeNotifier {
   }
 
   int unreadCountFor(String userId) {
-    return _notifications.where((notification) {
-      return notification.recipientId == userId &&
-          notification.isUnread;
+    return _notifications.values.where((notification) {
+      return notification.recipientId == userId && notification.isUnread;
     }).length;
   }
 
@@ -58,10 +57,7 @@ class NotificationsProvider extends ChangeNotifier {
     }
 
     final smsMessage = simulatedSmsMessage?.trim();
-    final contactDigits = smsContactNumber?.replaceAll(
-      RegExp(r'\D'),
-      '',
-    );
+    final contactDigits = smsContactNumber?.replaceAll(RegExp(r'\D'), '');
 
     final hasSmsMessage = smsMessage != null && smsMessage.isNotEmpty;
     final hasSmsContact = contactDigits != null && contactDigits.isNotEmpty;
@@ -73,7 +69,7 @@ class NotificationsProvider extends ChangeNotifier {
     }
 
     final notification = AppNotification(
-      id: 'notification_${_nextNotificationNumber++}',
+      id: _notifications.nextId(),
       recipientId: recipientId,
       type: type,
       title: title,
@@ -100,18 +96,15 @@ class NotificationsProvider extends ChangeNotifier {
     required String notificationId,
     required bool isRead,
   }) {
-    final index = _findIndex(
-      userId: userId,
-      notificationId: notificationId,
-    );
+    final notification = _notifications.find(notificationId);
 
-    if (index == -1 || _notifications[index].isRead == isRead) {
+    if (notification == null ||
+        notification.recipientId != userId ||
+        notification.isRead == isRead) {
       return;
     }
 
-    _notifications[index] = _notifications[index].copyWith(
-      isRead: isRead,
-    );
+    _notifications.update(notification.copyWith(isRead: isRead));
 
     notifyListeners();
   }
@@ -119,14 +112,9 @@ class NotificationsProvider extends ChangeNotifier {
   void markAllAsRead(String userId) {
     bool changed = false;
 
-    for (int index = 0; index < _notifications.length; index++) {
-      final notification = _notifications[index];
-
-      if (notification.recipientId == userId &&
-          notification.isUnread) {
-        _notifications[index] = notification.copyWith(
-          isRead: true,
-        );
+    for (final notification in _notifications.values.toList()) {
+      if (notification.recipientId == userId && notification.isUnread) {
+        _notifications.update(notification.copyWith(isRead: true));
         changed = true;
       }
     }
@@ -143,16 +131,13 @@ class NotificationsProvider extends ChangeNotifier {
     required String userId,
     required String notificationId,
   }) {
-    final index = _findIndex(
-      userId: userId,
-      notificationId: notificationId,
-    );
+    final notification = _notifications.find(notificationId);
 
-    if (index == -1) {
+    if (notification == null || notification.recipientId != userId) {
       return null;
     }
 
-    final removed = _notifications.removeAt(index);
+    final removed = _notifications.delete(notificationId);
     notifyListeners();
 
     return removed;
@@ -167,11 +152,7 @@ class NotificationsProvider extends ChangeNotifier {
       return;
     }
 
-    final alreadyExists = _notifications.any(
-      (entry) => entry.id == notification.id,
-    );
-
-    if (alreadyExists) {
+    if (_notifications.find(notification.id) != null) {
       return;
     }
 
@@ -183,13 +164,14 @@ class NotificationsProvider extends ChangeNotifier {
   ///
   /// The screen will ask for confirmation before calling this method.
   void clearAll(String userId) {
-    final previousLength = _notifications.length;
-
-    _notifications.removeWhere(
-      (notification) => notification.recipientId == userId,
-    );
-
-    if (_notifications.length != previousLength) {
+    final ids = _notifications.values
+        .where((item) => item.recipientId == userId)
+        .map((item) => item.id)
+        .toList();
+    for (final id in ids) {
+      _notifications.delete(id);
+    }
+    if (ids.isNotEmpty) {
       notifyListeners();
     }
   }
@@ -202,23 +184,9 @@ class NotificationsProvider extends ChangeNotifier {
       return List<String>.filled(digits.length, '*').join();
     }
 
-    final hiddenPart = List<String>.filled(
-      digits.length - 4,
-      '*',
-    ).join();
+    final hiddenPart = List<String>.filled(digits.length - 4, '*').join();
     final visiblePart = digits.substring(digits.length - 4);
 
     return '$hiddenPart$visiblePart';
-  }
-
-  int _findIndex({
-    required String userId,
-    required String notificationId,
-  }) {
-    return _notifications.indexWhere(
-      (notification) =>
-          notification.id == notificationId &&
-          notification.recipientId == userId,
-    );
   }
 }

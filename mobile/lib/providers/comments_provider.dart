@@ -3,6 +3,7 @@ import 'package:flutter/foundation.dart';
 import '../models/app_notification.dart';
 import '../models/app_user.dart';
 import '../models/post_comment.dart';
+import '../repositories/repository.dart';
 import 'buyer_requests_provider.dart';
 import 'catches_provider.dart';
 import 'notifications_provider.dart';
@@ -12,6 +13,7 @@ import 'notifications_provider.dart';
 /// Write methods return null on success or an error message on failure.
 class CommentsProvider extends ChangeNotifier {
   CommentsProvider({
+    required this._comments,
     required this._catchesProvider,
     required this._buyerRequestsProvider,
     required this._notificationsProvider,
@@ -21,21 +23,11 @@ class CommentsProvider extends ChangeNotifier {
   final BuyerRequestsProvider _buyerRequestsProvider;
   final NotificationsProvider _notificationsProvider;
 
-  final List<PostComment> _comments = [];
-
-  int _nextCommentNumber = 1;
+  final Repository<PostComment> _comments;
 
   static const int maxCommentLength = 2000;
 
-  PostComment? commentById(String commentId) {
-    for (final comment in _comments) {
-      if (comment.id == commentId) {
-        return comment;
-      }
-    }
-
-    return null;
-  }
+  PostComment? commentById(String commentId) => _comments.find(commentId);
 
   /// Returns top-level comments or all comments for the selected post.
   ///
@@ -46,7 +38,7 @@ class CommentsProvider extends ChangeNotifier {
     bool topLevelOnly = false,
   }) {
     return _sorted(
-      _comments.where(
+      _comments.values.where(
         (comment) =>
             comment.postType == postType &&
             comment.postId == postId &&
@@ -58,7 +50,7 @@ class CommentsProvider extends ChangeNotifier {
   /// Returns only the direct replies to a particular comment.
   List<PostComment> repliesTo(String parentCommentId) {
     return _sorted(
-      _comments.where(
+      _comments.values.where(
         (comment) => comment.parentCommentId == parentCommentId,
       ),
     );
@@ -78,9 +70,8 @@ class CommentsProvider extends ChangeNotifier {
 
     final childrenByParent = <String, List<PostComment>>{};
 
-    for (final comment in _comments) {
-      if (comment.postType != root.postType ||
-          comment.postId != root.postId) {
+    for (final comment in _comments.values) {
+      if (comment.postType != root.postType || comment.postId != root.postId) {
         continue;
       }
 
@@ -117,12 +108,14 @@ class CommentsProvider extends ChangeNotifier {
     required CommentPostType postType,
     required String postId,
   }) {
-    return _comments.where(
-      (comment) =>
-          comment.postType == postType &&
-          comment.postId == postId &&
-          !comment.isDeleted,
-    ).length;
+    return _comments.values
+        .where(
+          (comment) =>
+              comment.postType == postType &&
+              comment.postId == postId &&
+              !comment.isDeleted,
+        )
+        .length;
   }
 
   String? addComment({
@@ -174,7 +167,7 @@ class CommentsProvider extends ChangeNotifier {
     }
 
     final comment = PostComment(
-      id: 'comment_${_nextCommentNumber++}',
+      id: _comments.nextId(),
       authorId: author.id,
       postType: postType,
       postId: postId,
@@ -186,11 +179,7 @@ class CommentsProvider extends ChangeNotifier {
 
     _comments.add(comment);
 
-    _notifyRecipients(
-      author: author,
-      comment: comment,
-      parent: parent,
-    );
+    _notifyRecipients(author: author, comment: comment, parent: parent);
 
     notifyListeners();
     return null;
@@ -203,22 +192,17 @@ class CommentsProvider extends ChangeNotifier {
     required String text,
     required String? attachedCatchId,
   }) {
-    final index = _indexOf(commentId);
+    final current = commentById(commentId);
 
-    if (index == -1 || _comments[index].isDeleted) {
+    if (current == null || current.isDeleted) {
       return 'This comment is no longer available.';
     }
-
-    final current = _comments[index];
 
     if (current.authorId != author.id) {
       return 'You can only edit your own comments.';
     }
 
-    final postError = _validatePost(
-      current.postType,
-      current.postId,
-    );
+    final postError = _validatePost(current.postType, current.postId);
 
     if (postError != null) {
       return postError;
@@ -245,11 +229,13 @@ class CommentsProvider extends ChangeNotifier {
       return null;
     }
 
-    _comments[index] = current.copyWith(
-      text: text.trim(),
-      attachedCatchId: attachedCatchId,
-      clearAttachedCatch: attachedCatchId == null,
-      editedAt: DateTime.now(),
+    _comments.update(
+      current.copyWith(
+        text: text.trim(),
+        attachedCatchId: attachedCatchId,
+        clearAttachedCatch: attachedCatchId == null,
+        editedAt: DateTime.now(),
+      ),
     );
 
     notifyListeners();
@@ -259,36 +245,26 @@ class CommentsProvider extends ChangeNotifier {
   /// Removes content while preserving the comment's place in the thread.
   ///
   /// Existing replies, including deeper responses, remain connected.
-  String? deleteComment({
-    required AppUser author,
-    required String commentId,
-  }) {
-    final index = _indexOf(commentId);
+  String? deleteComment({required AppUser author, required String commentId}) {
+    final current = commentById(commentId);
 
-    if (index == -1 || _comments[index].isDeleted) {
+    if (current == null || current.isDeleted) {
       return 'This comment is no longer available.';
     }
-
-    final current = _comments[index];
 
     if (current.authorId != author.id) {
       return 'You can only delete your own comments.';
     }
 
-    _comments[index] = current.copyWith(
-      text: '',
-      clearAttachedCatch: true,
-      isDeleted: true,
+    _comments.update(
+      current.copyWith(text: '', clearAttachedCatch: true, isDeleted: true),
     );
 
     notifyListeners();
     return null;
   }
 
-  String? _validatePost(
-    CommentPostType postType,
-    String postId,
-  ) {
+  String? _validatePost(CommentPostType postType, String postId) {
     switch (postType) {
       case CommentPostType.catchListing:
         final listing = _catchesProvider.listingById(postId);
@@ -339,8 +315,7 @@ class CommentsProvider extends ChangeNotifier {
       return null;
     }
 
-    if (postType != CommentPostType.buyerRequest ||
-        !author.isFisherman) {
+    if (postType != CommentPostType.buyerRequest || !author.isFisherman) {
       return 'Only fishermen can attach catches to buyer requests.';
     }
 
@@ -373,8 +348,7 @@ class CommentsProvider extends ChangeNotifier {
         break;
 
       case CommentPostType.buyerRequest:
-        final request =
-            _buyerRequestsProvider.requestById(comment.postId);
+        final request = _buyerRequestsProvider.requestById(comment.postId);
         postOwnerId = request?.buyerId;
         postName = request?.fishName ?? 'your request';
         break;
@@ -382,18 +356,14 @@ class CommentsProvider extends ChangeNotifier {
 
     // Notify the post owner and the exact person being answered.
     // Avoid duplicate recipients and do not notify the sender.
-    final recipients = <String>{
-      ?postOwnerId,
-      ?parent?.authorId,
-    }..remove(author.id);
+    final recipients = <String>{?postOwnerId, ?parent?.authorId}
+      ..remove(author.id);
 
     for (final recipientId in recipients) {
-      final isReplyRecipient =
-          parent != null && recipientId == parent.authorId;
+      final isReplyRecipient = parent != null && recipientId == parent.authorId;
 
       final isCatchQuestion =
-          parent == null &&
-          comment.postType == CommentPostType.catchListing;
+          parent == null && comment.postType == CommentPostType.catchListing;
 
       _notificationsProvider.addNotification(
         recipientId: recipientId,
@@ -403,27 +373,20 @@ class CommentsProvider extends ChangeNotifier {
         title: isReplyRecipient
             ? 'New reply to your comment'
             : isCatchQuestion
-                ? 'New question on your catch'
-                : 'New response on your post',
+            ? 'New question on your catch'
+            : 'New response on your post',
         message: isReplyRecipient
             ? '${author.fullName} replied to your comment '
-                'on the $postName post.'
+                  'on the $postName post.'
             : '${author.fullName} commented on '
-                'your $postName post.',
-        destination:
-            comment.postType == CommentPostType.catchListing
-                ? NotificationDestination.catchListing
-                : NotificationDestination.buyerRequest,
+                  'your $postName post.',
+        destination: comment.postType == CommentPostType.catchListing
+            ? NotificationDestination.catchListing
+            : NotificationDestination.buyerRequest,
         targetId: comment.postId,
         relatedCommentId: comment.id,
       );
     }
-  }
-
-  int _indexOf(String commentId) {
-    return _comments.indexWhere(
-      (comment) => comment.id == commentId,
-    );
   }
 
   List<PostComment> _sorted(Iterable<PostComment> comments) {

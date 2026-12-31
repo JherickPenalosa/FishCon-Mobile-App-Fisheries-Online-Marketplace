@@ -3,6 +3,7 @@ import 'package:flutter/foundation.dart';
 import '../models/app_notification.dart';
 import '../models/app_user.dart';
 import '../models/catch_order.dart';
+import '../repositories/repository.dart';
 import 'catches_provider.dart';
 import 'notifications_provider.dart';
 
@@ -11,6 +12,7 @@ import 'notifications_provider.dart';
 /// Write methods return null on success or an error message on failure.
 class OrdersProvider extends ChangeNotifier {
   OrdersProvider({
+    required this._orders,
     required this._catchesProvider,
     required this._notificationsProvider,
   });
@@ -18,26 +20,13 @@ class OrdersProvider extends ChangeNotifier {
   final CatchesProvider _catchesProvider;
   final NotificationsProvider _notificationsProvider;
 
-  final List<CatchOrder> _orders = [];
+  final Repository<CatchOrder> _orders;
 
-  int _nextOrderNumber = 1;
+  CatchOrder? orderById(String orderId) => _orders.find(orderId);
 
-  CatchOrder? orderById(String orderId) {
-    for (final order in _orders) {
-      if (order.id == orderId) {
-        return order;
-      }
-    }
-
-    return null;
-  }
-
-  List<CatchOrder> ordersForBuyer(
-    String buyerId, {
-    OrderStatus? status,
-  }) {
+  List<CatchOrder> ordersForBuyer(String buyerId, {OrderStatus? status}) {
     return _sorted(
-      _orders.where(
+      _orders.values.where(
         (order) =>
             order.buyerId == buyerId &&
             (status == null || order.status == status),
@@ -51,7 +40,7 @@ class OrdersProvider extends ChangeNotifier {
     String? listingId,
   }) {
     return _sorted(
-      _orders.where(
+      _orders.values.where(
         (order) =>
             order.fishermanId == fishermanId &&
             (status == null || order.status == status) &&
@@ -61,17 +50,14 @@ class OrdersProvider extends ChangeNotifier {
   }
 
   int pendingCountFor(String fishermanId) {
-    return _orders.where(
-      (order) =>
-          order.fishermanId == fishermanId && order.isPending,
-    ).length;
+    return _orders.values
+        .where((order) => order.fishermanId == fishermanId && order.isPending)
+        .length;
   }
 
   /// Includes final orders so listing management can preserve history.
   bool hasOrdersForListing(String listingId) {
-    return _orders.any(
-      (order) => order.listingId == listingId,
-    );
+    return _orders.values.any((order) => order.listingId == listingId);
   }
 
   String? submitOrder({
@@ -115,7 +101,7 @@ class OrdersProvider extends ChangeNotifier {
     }
 
     final order = CatchOrder(
-      id: 'order_${_nextOrderNumber++}',
+      id: _orders.nextId(),
       listingId: listing.id,
       buyerId: buyer.id,
       fishermanId: listing.fishermanId,
@@ -137,7 +123,8 @@ class OrdersProvider extends ChangeNotifier {
       order: order,
       type: NotificationType.orderRequest,
       title: 'New order request',
-      message: '${buyer.fullName} requested '
+      message:
+          '${buyer.fullName} requested '
           '${_number(order.quantityKg)} kg of ${order.fishName}.',
     );
 
@@ -145,20 +132,14 @@ class OrdersProvider extends ChangeNotifier {
     return null;
   }
 
-  String? acceptOrder({
-    required AppUser fisherman,
-    required String orderId,
-  }) {
-    final index = _indexOf(orderId);
+  String? acceptOrder({required AppUser fisherman, required String orderId}) {
+    final order = orderById(orderId);
 
-    if (index == -1) {
+    if (order == null) {
       return 'This order is no longer available.';
     }
 
-    final order = _orders[index];
-
-    if (!fisherman.isFisherman ||
-        order.fishermanId != fisherman.id) {
+    if (!fisherman.isFisherman || order.fishermanId != fisherman.id) {
       return 'You can only manage orders for your own catches.';
     }
 
@@ -176,9 +157,11 @@ class OrdersProvider extends ChangeNotifier {
       return stockError;
     }
 
-    _orders[index] = order.copyWith(
-      status: OrderStatus.confirmed,
-      confirmedAt: DateTime.now(),
+    _orders.update(
+      order.copyWith(
+        status: OrderStatus.confirmed,
+        confirmedAt: DateTime.now(),
+      ),
     );
 
     _notify(
@@ -186,7 +169,8 @@ class OrdersProvider extends ChangeNotifier {
       order: order,
       type: NotificationType.orderConfirmed,
       title: 'Order confirmed',
-      message: '${fisherman.fullName} accepted your request for '
+      message:
+          '${fisherman.fullName} accepted your request for '
           '${_number(order.quantityKg)} kg of ${order.fishName}.',
     );
 
@@ -194,20 +178,14 @@ class OrdersProvider extends ChangeNotifier {
     return null;
   }
 
-  String? declineOrder({
-    required AppUser fisherman,
-    required String orderId,
-  }) {
-    final index = _indexOf(orderId);
+  String? declineOrder({required AppUser fisherman, required String orderId}) {
+    final order = orderById(orderId);
 
-    if (index == -1) {
+    if (order == null) {
       return 'This order is no longer available.';
     }
 
-    final order = _orders[index];
-
-    if (!fisherman.isFisherman ||
-        order.fishermanId != fisherman.id) {
+    if (!fisherman.isFisherman || order.fishermanId != fisherman.id) {
       return 'You can only manage orders for your own catches.';
     }
 
@@ -216,9 +194,8 @@ class OrdersProvider extends ChangeNotifier {
     }
 
     // No stock adjustment: pending orders never reserved stock.
-    _orders[index] = order.copyWith(
-      status: OrderStatus.declined,
-      declinedAt: DateTime.now(),
+    _orders.update(
+      order.copyWith(status: OrderStatus.declined, declinedAt: DateTime.now()),
     );
 
     _notify(
@@ -226,7 +203,8 @@ class OrdersProvider extends ChangeNotifier {
       order: order,
       type: NotificationType.orderDeclined,
       title: 'Order declined',
-      message: 'Your request for '
+      message:
+          'Your request for '
           '${_number(order.quantityKg)} kg of ${order.fishName} '
           'was declined.',
     );
@@ -240,17 +218,14 @@ class OrdersProvider extends ChangeNotifier {
     required String orderId,
     String reason = '',
   }) {
-    final index = _indexOf(orderId);
+    final order = orderById(orderId);
 
-    if (index == -1) {
+    if (order == null) {
       return 'This order is no longer available.';
     }
 
-    final order = _orders[index];
-
     final isBuyer = actor.isBuyer && order.buyerId == actor.id;
-    final isFisherman =
-        actor.isFisherman && order.fishermanId == actor.id;
+    final isFisherman = actor.isFisherman && order.fishermanId == actor.id;
 
     if (!isBuyer && !isFisherman) {
       return 'You can only cancel your own transactions.';
@@ -275,11 +250,13 @@ class OrdersProvider extends ChangeNotifier {
       }
     }
 
-    _orders[index] = order.copyWith(
-      status: OrderStatus.cancelled,
-      cancelledAt: DateTime.now(),
-      cancelledById: actor.id,
-      cancellationReason: reason.trim(),
+    _orders.update(
+      order.copyWith(
+        status: OrderStatus.cancelled,
+        cancelledAt: DateTime.now(),
+        cancelledById: actor.id,
+        cancellationReason: reason.trim(),
+      ),
     );
 
     _notify(
@@ -287,7 +264,8 @@ class OrdersProvider extends ChangeNotifier {
       order: order,
       type: NotificationType.orderCancelled,
       title: 'Order cancelled',
-      message: '${actor.fullName} cancelled the order for '
+      message:
+          '${actor.fullName} cancelled the order for '
           '${_number(order.quantityKg)} kg of ${order.fishName}.',
     );
 
@@ -296,20 +274,14 @@ class OrdersProvider extends ChangeNotifier {
   }
 
   /// Call after pickup and payment have been completed.
-  String? completeOrder({
-    required AppUser fisherman,
-    required String orderId,
-  }) {
-    final index = _indexOf(orderId);
+  String? completeOrder({required AppUser fisherman, required String orderId}) {
+    final order = orderById(orderId);
 
-    if (index == -1) {
+    if (order == null) {
       return 'This order is no longer available.';
     }
 
-    final order = _orders[index];
-
-    if (!fisherman.isFisherman ||
-        order.fishermanId != fisherman.id) {
+    if (!fisherman.isFisherman || order.fishermanId != fisherman.id) {
       return 'You can only complete orders for your own catches.';
     }
 
@@ -326,9 +298,11 @@ class OrdersProvider extends ChangeNotifier {
       return stockError;
     }
 
-    _orders[index] = order.copyWith(
-      status: OrderStatus.completed,
-      completedAt: DateTime.now(),
+    _orders.update(
+      order.copyWith(
+        status: OrderStatus.completed,
+        completedAt: DateTime.now(),
+      ),
     );
 
     _notify(
@@ -336,7 +310,8 @@ class OrdersProvider extends ChangeNotifier {
       order: order,
       type: NotificationType.orderCompleted,
       title: 'Order completed',
-      message: 'Your order for '
+      message:
+          'Your order for '
           '${_number(order.quantityKg)} kg of ${order.fishName} '
           'has been marked completed.',
     );
@@ -381,15 +356,7 @@ class OrdersProvider extends ChangeNotifier {
   }
 
   String _number(double value) {
-    return value
-        .toStringAsFixed(2)
-        .replaceFirst(RegExp(r'\.?0+$'), '');
-  }
-
-  int _indexOf(String orderId) {
-    return _orders.indexWhere(
-      (order) => order.id == orderId,
-    );
+    return value.toStringAsFixed(2).replaceFirst(RegExp(r'\.?0+$'), '');
   }
 
   List<CatchOrder> _sorted(Iterable<CatchOrder> orders) {

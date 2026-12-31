@@ -1,14 +1,14 @@
 import 'package:flutter/foundation.dart';
 
-import '../data/sample_users.dart';
 import '../models/app_user.dart';
+import '../repositories/repository.dart';
 
 /// Manages simulated authentication and accounts during the current session.
 class AuthProvider extends ChangeNotifier {
-  final List<AppUser> _users = SampleUsers.createWorkingCopy();
+  AuthProvider({required this._users});
+  final Repository<AppUser> _users;
 
   String? _currentUserId;
-  int _nextAccountNumber = 1;
 
   AppUser? get currentUser {
     final userId = _currentUserId;
@@ -42,7 +42,7 @@ class AuthProvider extends ChangeNotifier {
     }
 
     return List<AppUser>.unmodifiable(
-      _users.where(
+      _users.values.where(
         (user) =>
             user.isBuyer &&
             _normalizeLocation(user.city) == normalizedCity &&
@@ -54,15 +54,7 @@ class AuthProvider extends ChangeNotifier {
   /// Finds the latest account information for a listing, comment, or order.
   ///
   /// Returns null when the account does not exist.
-  AppUser? userById(String userId) {
-    for (final user in _users) {
-      if (user.id == userId) {
-        return user;
-      }
-    }
-
-    return null;
-  }
+  AppUser? userById(String userId) => _users.find(userId);
 
   /// Example: "+63 912 345 6789" becomes "09123456789".
   static String normalizeContactNumber(String value) {
@@ -85,10 +77,7 @@ class AuthProvider extends ChangeNotifier {
   }
 
   /// Returns null on success, or an error message on failure.
-  String? login({
-    required String contactNumber,
-    required String password,
-  }) {
+  String? login({required String contactNumber, required String password}) {
     final normalizedNumber = normalizeContactNumber(contactNumber);
 
     if (!isValidContactNumber(normalizedNumber)) {
@@ -101,9 +90,8 @@ class AuthProvider extends ChangeNotifier {
 
     AppUser? matchingUser;
 
-    for (final user in _users) {
-      if (user.contactNumber == normalizedNumber &&
-          user.password == password) {
+    for (final user in _users.values) {
+      if (user.contactNumber == normalizedNumber && user.password == password) {
         matchingUser = user;
         break;
       }
@@ -165,7 +153,7 @@ class AuthProvider extends ChangeNotifier {
 
     _users.add(
       AppUser(
-        id: 'user_registered_${_nextAccountNumber++}',
+        id: _users.nextId(),
         role: role,
         firstName: firstName.trim(),
         middleName: middleName.trim(),
@@ -219,10 +207,7 @@ class AuthProvider extends ChangeNotifier {
 
     final normalizedNumber = normalizeContactNumber(contactNumber);
 
-    if (_contactNumberExists(
-      normalizedNumber,
-      excludingUserId: user.id,
-    )) {
+    if (_contactNumberExists(normalizedNumber, excludingUserId: user.id)) {
       return 'This contact number belongs to another account.';
     }
 
@@ -233,26 +218,53 @@ class AuthProvider extends ChangeNotifier {
       return 'Enter a valid email address or leave it empty.';
     }
 
-    final index = _users.indexWhere((entry) => entry.id == user.id);
-
-    _users[index] = user.copyWith(
-      firstName: firstName.trim(),
-      middleName: middleName.trim(),
-      lastName: lastName.trim(),
-      suffix: suffix.trim(),
-      contactNumber: normalizedNumber,
-      city: city.trim(),
-      barangay: barangay.trim(),
-      email: cleanedEmail,
-      introduction: introduction.trim(),
-      usualPickupLocation: user.isFisherman
-          ? usualPickupLocation.trim()
-          : user.usualPickupLocation,
-      businessName:
-          user.isBuyer ? businessName.trim() : user.businessName,
-      photoPath: photoPath?.trim(),
+    _users.update(
+      user.copyWith(
+        firstName: firstName.trim(),
+        middleName: middleName.trim(),
+        lastName: lastName.trim(),
+        suffix: suffix.trim(),
+        contactNumber: normalizedNumber,
+        city: city.trim(),
+        barangay: barangay.trim(),
+        email: cleanedEmail,
+        introduction: introduction.trim(),
+        usualPickupLocation: user.isFisherman
+            ? usualPickupLocation.trim()
+            : user.usualPickupLocation,
+        businessName: user.isBuyer ? businessName.trim() : user.businessName,
+        photoPath: photoPath?.trim(),
+      ),
     );
 
+    notifyListeners();
+    return null;
+  }
+
+  /// Changes credentials only in the active demo repository.
+  String? changePassword({
+    required String expectedUserId,
+    required String currentPassword,
+    required String newPassword,
+    required String confirmPassword,
+  }) {
+    final user = currentUser;
+    if (user == null || user.id != expectedUserId) {
+      return 'Your account has changed. Reopen your profile.';
+    }
+    if (currentPassword.isEmpty || currentPassword != user.password) {
+      return 'Your current password is incorrect.';
+    }
+    if (newPassword.trim().isEmpty || newPassword.length < 8) {
+      return 'Use a password with at least 8 characters.';
+    }
+    if (newPassword == currentPassword) {
+      return 'Choose a different password.';
+    }
+    if (newPassword != confirmPassword) {
+      return 'New passwords do not match.';
+    }
+    _users.update(user.copyWith(password: newPassword));
     notifyListeners();
     return null;
   }
@@ -275,10 +287,9 @@ class AuthProvider extends ChangeNotifier {
     String normalizedNumber, {
     String? excludingUserId,
   }) {
-    return _users.any(
+    return _users.values.any(
       (user) =>
-          user.contactNumber == normalizedNumber &&
-          user.id != excludingUserId,
+          user.contactNumber == normalizedNumber && user.id != excludingUserId,
     );
   }
 

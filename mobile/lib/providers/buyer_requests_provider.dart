@@ -1,27 +1,17 @@
 import 'package:flutter/foundation.dart';
 
-import '../data/sample_buyer_requests.dart';
 import '../models/app_user.dart';
 import '../models/buyer_request.dart';
+import '../repositories/repository.dart';
 
 /// Manages buyer request posts during the current session.
 ///
 /// Write methods return null on success or an error message on failure.
 class BuyerRequestsProvider extends ChangeNotifier {
-  final List<BuyerRequest> _requests =
-      SampleBuyerRequests.createWorkingCopy();
+  BuyerRequestsProvider({required this._requests});
+  final Repository<BuyerRequest> _requests;
 
-  int _nextRequestNumber = 1;
-
-  BuyerRequest? requestById(String requestId) {
-    for (final request in _requests) {
-      if (request.id == requestId) {
-        return request;
-      }
-    }
-
-    return null;
-  }
+  BuyerRequest? requestById(String requestId) => _requests.find(requestId);
 
   /// Public request feed.
   ///
@@ -35,7 +25,7 @@ class BuyerRequestsProvider extends ChangeNotifier {
     final selectedCity = location.trim().toLowerCase();
 
     return _sorted(
-      _requests.where((request) {
+      _requests.values.where((request) {
         return (search.isEmpty ||
                 request.fishName.toLowerCase().contains(search)) &&
             (selectedCity.isEmpty ||
@@ -48,7 +38,7 @@ class BuyerRequestsProvider extends ChangeNotifier {
   /// Includes all posts belonging to a buyer, including closed posts.
   List<BuyerRequest> requestsFor(String buyerId) {
     return _sorted(
-      _requests.where((request) => request.buyerId == buyerId),
+      _requests.values.where((request) => request.buyerId == buyerId),
     );
   }
 
@@ -80,12 +70,11 @@ class BuyerRequestsProvider extends ChangeNotifier {
 
     _requests.add(
       BuyerRequest(
-        id: 'buyer_request_registered_${_nextRequestNumber++}',
+        id: _requests.nextId(),
         buyerId: owner.id,
         fishName: fishName.trim(),
         quantityNeededKg: _roundTwo(quantityNeededKg),
-        budgetPerKg:
-            budgetPerKg == null ? null : _roundTwo(budgetPerKg),
+        budgetPerKg: budgetPerKg == null ? null : _roundTwo(budgetPerKg),
         city: city.trim(),
         barangay: barangay.trim(),
         description: description.trim(),
@@ -108,13 +97,11 @@ class BuyerRequestsProvider extends ChangeNotifier {
     required String barangay,
     required String description,
   }) {
-    final index = _indexOf(requestId);
+    final current = requestById(requestId);
 
-    if (index == -1) {
+    if (current == null) {
       return 'This buyer request is no longer available.';
     }
-
-    final current = _requests[index];
 
     if (!owner.isBuyer || current.buyerId != owner.id) {
       return 'You can only edit your own buyer requests.';
@@ -133,15 +120,16 @@ class BuyerRequestsProvider extends ChangeNotifier {
       return error;
     }
 
-    _requests[index] = current.copyWith(
-      fishName: fishName.trim(),
-      quantityNeededKg: _roundTwo(quantityNeededKg),
-      budgetPerKg:
-          budgetPerKg == null ? null : _roundTwo(budgetPerKg),
-      clearBudget: budgetPerKg == null,
-      city: city.trim(),
-      barangay: barangay.trim(),
-      description: description.trim(),
+    _requests.update(
+      current.copyWith(
+        fishName: fishName.trim(),
+        quantityNeededKg: _roundTwo(quantityNeededKg),
+        budgetPerKg: budgetPerKg == null ? null : _roundTwo(budgetPerKg),
+        clearBudget: budgetPerKg == null,
+        city: city.trim(),
+        barangay: barangay.trim(),
+        description: description.trim(),
+      ),
     );
 
     notifyListeners();
@@ -154,13 +142,11 @@ class BuyerRequestsProvider extends ChangeNotifier {
     required String requestId,
     required BuyerRequestStatus status,
   }) {
-    final index = _indexOf(requestId);
+    final current = requestById(requestId);
 
-    if (index == -1) {
+    if (current == null) {
       return 'This buyer request is no longer available.';
     }
-
-    final current = _requests[index];
 
     if (!owner.isBuyer || current.buyerId != owner.id) {
       return 'You can only manage your own buyer requests.';
@@ -170,27 +156,24 @@ class BuyerRequestsProvider extends ChangeNotifier {
       return null;
     }
 
-    _requests[index] = current.copyWith(status: status);
+    _requests.update(current.copyWith(status: status));
 
     notifyListeners();
     return null;
   }
 
-  String? deleteRequest({
-    required AppUser owner,
-    required String requestId,
-  }) {
-    final index = _indexOf(requestId);
+  String? deleteRequest({required AppUser owner, required String requestId}) {
+    final current = requestById(requestId);
 
-    if (index == -1) {
+    if (current == null) {
       return 'This buyer request is no longer available.';
     }
 
-    if (!owner.isBuyer || _requests[index].buyerId != owner.id) {
+    if (!owner.isBuyer || current.buyerId != owner.id) {
       return 'You can only delete your own buyer requests.';
     }
 
-    _requests.removeAt(index);
+    _requests.delete(requestId);
     notifyListeners();
     return null;
   }
@@ -243,12 +226,6 @@ class BuyerRequestsProvider extends ChangeNotifier {
 
   double _roundTwo(double value) {
     return (value * 100).roundToDouble() / 100;
-  }
-
-  int _indexOf(String requestId) {
-    return _requests.indexWhere(
-      (request) => request.id == requestId,
-    );
   }
 
   List<BuyerRequest> _sorted(Iterable<BuyerRequest> requests) {
