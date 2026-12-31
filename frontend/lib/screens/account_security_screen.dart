@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
-import '../constants/app_colors.dart';
+import 'package:mobile/constants/app_colors.dart';
+
 import '../providers/auth_provider.dart';
 
 /// Changes the password of the account that opened this screen.
@@ -91,7 +92,9 @@ class _AccountSecurityScreenState extends State<AccountSecurityScreen> {
   void _save() {
     final accountId = _accountId;
     if (!_canEdit || accountId == null) {
-      setState(() => _error = 'Your account has changed. Reopen account security.');
+      setState(
+        () => _error = 'Your account has changed. Reopen account security.',
+      );
       return;
     }
     FocusScope.of(context).unfocus();
@@ -157,7 +160,9 @@ class _AccountSecurityScreenState extends State<AccountSecurityScreen> {
         suffixIcon: IconButton(
           tooltip: obscure ? 'Show password' : 'Hide password',
           onPressed: onToggle,
-          icon: Icon(obscure ? Icons.visibility_outlined : Icons.visibility_off_outlined),
+          icon: Icon(
+            obscure ? Icons.visibility_outlined : Icons.visibility_off_outlined,
+          ),
         ),
       ),
       validator: validator,
@@ -172,15 +177,19 @@ class _AccountSecurityScreenState extends State<AccountSecurityScreen> {
       child: Row(
         children: [
           Icon(
-            satisfied ? Icons.check_circle_outline : Icons.radio_button_unchecked,
+            satisfied
+                ? Icons.check_circle_outline
+                : Icons.radio_button_unchecked,
             size: 18,
-            color: satisfied ? AppColors.primary : AppColors.textSecondary,
+            color: satisfied
+                ? context.fishColors.primary
+                : context.fishColors.textSecondary,
           ),
           const SizedBox(width: 10),
           Expanded(
             child: Text(
               label,
-              style: const TextStyle(color: AppColors.textSecondary),
+              style: TextStyle(color: context.fishColors.textSecondary),
             ),
           ),
         ],
@@ -194,21 +203,35 @@ class _AccountSecurityScreenState extends State<AccountSecurityScreen> {
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: AppColors.primary.withValues(alpha: 0.08),
-        border: Border.all(color: AppColors.divider),
+        color: context.fishColors.primary.withValues(alpha: 0.08),
+        border: Border.all(color: context.fishColors.divider),
         borderRadius: BorderRadius.circular(12),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text(
+          Text(
             'Password requirements',
-            style: TextStyle(color: AppColors.primary, fontWeight: FontWeight.w600),
+            style: TextStyle(
+              color: context.fishColors.primary,
+              fontWeight: FontWeight.w600,
+            ),
           ),
           const SizedBox(height: 8),
-          _requirement('At least 8 characters and not blank', AuthProvider.validatePassword(newPassword) == null),
-          _requirement('Different from your entered current password', currentPassword.isNotEmpty && newPassword.isNotEmpty && newPassword != currentPassword),
-          _requirement('New password and confirmation match', newPassword.isNotEmpty && newPassword == _confirmPassword.text),
+          _requirement(
+            'At least 8 characters and not blank',
+            AuthProvider.validatePassword(newPassword) == null,
+          ),
+          _requirement(
+            'Different from your entered current password',
+            currentPassword.isNotEmpty &&
+                newPassword.isNotEmpty &&
+                newPassword != currentPassword,
+          ),
+          _requirement(
+            'New password and confirmation match',
+            newPassword.isNotEmpty && newPassword == _confirmPassword.text,
+          ),
         ],
       ),
     );
@@ -244,45 +267,81 @@ class _AccountSecurityScreenState extends State<AccountSecurityScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Align(
-                    alignment: Alignment.centerLeft,
-                    child: TextButton.icon(
-                      onPressed: _cancel,
-                      icon: const Icon(Icons.arrow_back),
-                      label: const Text('Back to profile'),
+                  if (MediaQuery.sizeOf(context).width < 900) ...[
+                    Align(
+                      alignment: Alignment.centerLeft,
+                      child: TextButton.icon(
+                        onPressed: _cancel,
+                        icon: const Icon(Icons.arrow_back),
+                        label: const Text('Back to profile'),
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    Text(
+                      'Account Security',
+                      style: TextStyle(
+                        color: context.fishColors.textPrimary,
+                        fontSize: 28,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                  ],
+                  Text(
+                    'Manage your password and protect your FishCon account.',
+                    style: TextStyle(
+                      color: context.fishColors.textSecondary,
+                      height: 1.5,
                     ),
                   ),
-                  const SizedBox(height: 12),
-                  const Text('Account Security', style: TextStyle(color: AppColors.textPrimary, fontSize: 28, fontWeight: FontWeight.w700)),
-                  const SizedBox(height: 8),
-                  const Text('Manage your password and protect your FishCon account.', style: TextStyle(color: AppColors.textSecondary, height: 1.5)),
                   const SizedBox(height: 24),
                   Container(
                     padding: const EdgeInsets.all(20),
                     decoration: BoxDecoration(
-                      color: AppColors.surface,
-                      border: Border.all(color: AppColors.divider),
+                      color: context.fishColors.surface,
+                      border: Border.all(color: context.fishColors.divider),
                       borderRadius: BorderRadius.circular(16),
                     ),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        const Row(
+                        Row(
                           children: [
-                            Icon(Icons.lock_outline, color: AppColors.primary),
+                            Icon(
+                              Icons.lock_outline,
+                              color: context.fishColors.primary,
+                            ),
                             SizedBox(width: 10),
-                            Expanded(child: Text('Change password', style: TextStyle(color: AppColors.textPrimary, fontSize: 18, fontWeight: FontWeight.w600))),
+                            Expanded(
+                              child: Text(
+                                'Change password',
+                                style: TextStyle(
+                                  color: context.fishColors.textPrimary,
+                                  fontSize: 18,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                            ),
                           ],
                         ),
                         const SizedBox(height: 12),
-                        const Text('Enter your current password before creating a new one.', style: TextStyle(color: AppColors.textSecondary, height: 1.5)),
+                        Text(
+                          'Enter your current password before creating a new one.',
+                          style: TextStyle(
+                            color: context.fishColors.textSecondary,
+                            height: 1.5,
+                          ),
+                        ),
                         const SizedBox(height: 20),
                         _passwordField(
                           label: 'Current password *',
                           controller: _currentPassword,
                           obscure: _hideCurrent,
-                          onToggle: () => setState(() => _hideCurrent = !_hideCurrent),
-                          validator: (value) => (value ?? '').isEmpty ? 'Enter your current password.' : null,
+                          onToggle: () =>
+                              setState(() => _hideCurrent = !_hideCurrent),
+                          validator: (value) => (value ?? '').isEmpty
+                              ? 'Enter your current password.'
+                              : null,
                         ),
                         const SizedBox(height: 16),
                         _passwordField(
@@ -297,7 +356,8 @@ class _AccountSecurityScreenState extends State<AccountSecurityScreen> {
                           label: 'Confirm new password *',
                           controller: _confirmPassword,
                           obscure: _hideConfirm,
-                          onToggle: () => setState(() => _hideConfirm = !_hideConfirm),
+                          onToggle: () =>
+                              setState(() => _hideConfirm = !_hideConfirm),
                           validator: _validateConfirmation,
                           last: true,
                         ),
@@ -307,7 +367,10 @@ class _AccountSecurityScreenState extends State<AccountSecurityScreen> {
                           const SizedBox(height: 16),
                           Semantics(
                             liveRegion: true,
-                            child: Text(_error!, style: const TextStyle(color: AppColors.error)),
+                            child: Text(
+                              _error!,
+                              style: TextStyle(color: context.fishColors.error),
+                            ),
                           ),
                         ],
                         const SizedBox(height: 24),
@@ -316,7 +379,10 @@ class _AccountSecurityScreenState extends State<AccountSecurityScreen> {
                           spacing: 12,
                           runSpacing: 12,
                           children: [
-                            OutlinedButton(onPressed: _cancel, child: const Text('Cancel')),
+                            OutlinedButton(
+                              onPressed: _cancel,
+                              child: const Text('Cancel'),
+                            ),
                             FilledButton.icon(
                               onPressed: _save,
                               icon: const Icon(Icons.lock_outline),
@@ -328,7 +394,13 @@ class _AccountSecurityScreenState extends State<AccountSecurityScreen> {
                     ),
                   ),
                   const SizedBox(height: 16),
-                  const Text('Your new password will be required the next time you log in during this prototype session.', style: TextStyle(color: AppColors.textSecondary, height: 1.5)),
+                  Text(
+                    'Your new password will be required the next time you log in during this prototype session.',
+                    style: TextStyle(
+                      color: context.fishColors.textSecondary,
+                      height: 1.5,
+                    ),
+                  ),
                 ],
               ),
             ),
