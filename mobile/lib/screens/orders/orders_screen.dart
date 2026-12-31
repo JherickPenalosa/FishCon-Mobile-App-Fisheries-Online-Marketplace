@@ -1,3 +1,11 @@
+import '../../widgets/action_surface.dart';
+import '../../widgets/activity_strip.dart';
+import '../../widgets/harbor_banner.dart';
+import '../../widgets/workspace_empty_state.dart';
+import '../../providers/catches_provider.dart';
+import '../../widgets/catch_photo.dart';
+import '../../widgets/workspace_columns.dart';
+
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -37,9 +45,7 @@ class _OrdersScreenState extends State<OrdersScreen> {
   OrderStatus? _selectedStatus;
 
   String _number(double value) {
-    return value
-        .toStringAsFixed(2)
-        .replaceFirst(RegExp(r'\.?0+$'), '');
+    return value.toStringAsFixed(2).replaceFirst(RegExp(r'\.?0+$'), '');
   }
 
   String _dateTime(DateTime value) {
@@ -51,11 +57,11 @@ class _OrdersScreenState extends State<OrdersScreen> {
 
   Color _statusColor(OrderStatus status) {
     return switch (status) {
-      OrderStatus.pending => AppColors.warning,
-      OrderStatus.confirmed => AppColors.primary,
-      OrderStatus.completed => AppColors.success,
-      OrderStatus.declined => AppColors.error,
-      OrderStatus.cancelled => AppColors.textMuted,
+      OrderStatus.pending => context.fishColors.warning,
+      OrderStatus.confirmed => context.fishColors.primary,
+      OrderStatus.completed => context.fishColors.success,
+      OrderStatus.declined => context.fishColors.error,
+      OrderStatus.cancelled => context.fishColors.textMuted,
     };
   }
 
@@ -71,50 +77,50 @@ class _OrdersScreenState extends State<OrdersScreen> {
   }
 
   Widget _filters() {
-    return SingleChildScrollView(
-      scrollDirection: Axis.horizontal,
-      child: Row(
-        children: [
+    return Wrap(
+      runSpacing: 8,
+      children: [
+        Padding(
+          padding: const EdgeInsets.only(right: 8),
+          child: ChoiceChip(
+            label: const Text('All'),
+            selected: _selectedStatus == null,
+            onSelected: (_) {
+              setState(() {
+                _selectedStatus = null;
+              });
+            },
+          ),
+        ),
+        for (final status in OrderStatus.values)
           Padding(
             padding: const EdgeInsets.only(right: 8),
             child: ChoiceChip(
-              label: const Text('All'),
-              selected: _selectedStatus == null,
+              label: Text(
+                status == OrderStatus.pending ? 'Pending' : status.label,
+              ),
+              selected: _selectedStatus == status,
               onSelected: (_) {
                 setState(() {
-                  _selectedStatus = null;
+                  _selectedStatus = status;
                 });
               },
             ),
           ),
-          for (final status in OrderStatus.values)
-            Padding(
-              padding: const EdgeInsets.only(right: 8),
-              child: ChoiceChip(
-                label: Text(
-                  status == OrderStatus.pending
-                      ? 'Pending'
-                      : status.label,
-                ),
-                selected: _selectedStatus == status,
-                onSelected: (_) {
-                  setState(() {
-                    _selectedStatus = status;
-                  });
-                },
-              ),
-            ),
-        ],
-      ),
+      ],
     );
   }
 
-  Widget _orderCard({
-    required CatchOrder order,
-    required bool isFisherman,
-  }) {
+  Widget _orderCard({required CatchOrder order, required bool isFisherman}) {
     final auth = context.read<AuthProvider>();
 
+    final photo = WorkspaceColumns.desktop(context)
+        ? context
+              .read<CatchesProvider>()
+              .listingById(order.listingId)
+              ?.photoPaths
+              .firstOrNull
+        : null;
     final participant = auth.userById(
       isFisherman ? order.buyerId : order.fishermanId,
     );
@@ -122,155 +128,146 @@ class _OrdersScreenState extends State<OrdersScreen> {
     return Padding(
       key: ValueKey(order.id),
       padding: const EdgeInsets.only(bottom: 14),
-      child: Material(
-        color: AppColors.surface,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(16),
-          side: const BorderSide(
-            color: AppColors.border,
-          ),
-        ),
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          onTap: () => _openOrder(order),
-          child: Padding(
-            padding: const EdgeInsets.all(18),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Text(
-                  order.fishName,
-                  style: const TextStyle(
-                    fontSize: 20,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-                const SizedBox(height: 8),
-                Text(
-                  order.status.label,
-                  style: TextStyle(
-                    color: _statusColor(order.status),
-                    fontWeight: FontWeight.w600,
-                    fontSize: 13,
-                  ),
-                ),
-                const SizedBox(height: 14),
-                Text(
-                  '${isFisherman ? 'Buyer' : 'Fisherman'}: '
-                  '${participant?.fullName ?? 'Profile unavailable'}',
-                  style: const TextStyle(
-                    color: AppColors.textSecondary,
-                    height: 1.5,
-                  ),
-                ),
-                const SizedBox(height: 6),
-                Text(
-                  '${_number(order.quantityKg)} kg × '
-                  '₱${order.pricePerKg.toStringAsFixed(2)}/kg',
-                  style: const TextStyle(
-                    color: AppColors.textSecondary,
-                    height: 1.5,
-                  ),
-                ),
-                const SizedBox(height: 10),
-                Text(
-                  '₱${order.totalAmount.toStringAsFixed(2)}',
-                  style: const TextStyle(
-                    color: AppColors.primary,
-                    fontSize: 21,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-                const SizedBox(height: 12),
-                Text(
-                  'Requested ${_dateTime(order.createdAt)}',
-                  style: const TextStyle(
-                    color: AppColors.textMuted,
-                    fontSize: 12,
-                  ),
-                ),
-                const SizedBox(height: 5),
-                Text(
-                  'Reference: ${order.id}',
-                  style: const TextStyle(
-                    color: AppColors.textMuted,
-                    fontSize: 12,
-                  ),
-                ),
-                const SizedBox(height: 14),
-                const Row(
-                  mainAxisAlignment: MainAxisAlignment.end,
-                  children: [
-                    Text(
-                      'View Order',
-                      style: TextStyle(
-                        color: AppColors.primary,
-                        fontWeight: FontWeight.w600,
+      child: ActionSurface(
+        radius: 16,
+        onTap: () => _openOrder(order),
+        child: Padding(
+          padding: const EdgeInsets.all(18),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(
+                children: [
+                  if (photo != null) ...[
+                    ClipRRect(
+                      borderRadius: BorderRadius.circular(10),
+                      child: SizedBox(
+                        width: 72,
+                        height: 64,
+                        child: CatchPhoto(
+                          path: photo,
+                          semanticLabel: order.fishName,
+                        ),
                       ),
                     ),
-                    SizedBox(width: 4),
-                    Icon(
-                      Icons.chevron_right,
-                      color: AppColors.primary,
-                      size: 20,
-                    ),
+                    const SizedBox(width: 16),
                   ],
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          order.fishName,
+                          style: const TextStyle(
+                            fontSize: 20,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                        const SizedBox(height: 8),
+                        Text(
+                          order.status.label,
+                          style: TextStyle(
+                            color: _statusColor(order.status),
+                            fontWeight: FontWeight.w600,
+                            fontSize: 13,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 14),
+              Text(
+                '${isFisherman ? 'Buyer' : 'Fisherman'}: '
+                '${participant?.fullName ?? 'Profile unavailable'}',
+                style: TextStyle(
+                  color: context.fishColors.textSecondary,
+                  height: 1.5,
                 ),
-              ],
-            ),
+              ),
+              const SizedBox(height: 6),
+              Text(
+                '${_number(order.quantityKg)} kg × '
+                '₱${order.pricePerKg.toStringAsFixed(2)}/kg',
+                style: TextStyle(
+                  color: context.fishColors.textSecondary,
+                  height: 1.5,
+                ),
+              ),
+              const SizedBox(height: 10),
+              Text(
+                '₱${order.totalAmount.toStringAsFixed(2)}',
+                style: TextStyle(
+                  color: context.fishColors.primary,
+                  fontSize: 21,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              const SizedBox(height: 12),
+              Text(
+                'Requested ${_dateTime(order.createdAt)}',
+                style: TextStyle(
+                  color: context.fishColors.textMuted,
+                  fontSize: 12,
+                ),
+              ),
+              const SizedBox(height: 5),
+              Text(
+                'Reference: ${order.id}',
+                style: TextStyle(
+                  color: context.fishColors.textMuted,
+                  fontSize: 12,
+                ),
+              ),
+              const SizedBox(height: 14),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.end,
+                children: [
+                  Text(
+                    'View Order',
+                    style: TextStyle(
+                      color: context.fishColors.primary,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  SizedBox(width: 4),
+                  Icon(
+                    Icons.chevron_right,
+                    color: context.fishColors.primary,
+                    size: 20,
+                  ),
+                ],
+              ),
+            ],
           ),
         ),
       ),
     );
   }
 
-  Widget _emptyState({
-    required bool isFisherman,
-  }) {
+  Widget _emptyState({required bool isFisherman}) {
     final filtered = _selectedStatus != null;
-
-    return Padding(
-      padding: const EdgeInsets.symmetric(
-        horizontal: 12,
-        vertical: 40,
-      ),
-      child: Column(
-        children: [
-          Text(
-            filtered ? 'No matching orders' : 'No orders yet',
-            textAlign: TextAlign.center,
-            style: const TextStyle(
-              fontSize: 21,
-              fontWeight: FontWeight.w600,
-            ),
-          ),
-          const SizedBox(height: 10),
-          Text(
-            filtered
-                ? 'There are no orders with this status.'
-                : isFisherman
-                    ? 'Buyer requests for your catches will appear here.'
-                    : 'Orders you submit through catch listings '
-                        'will appear here.',
-            textAlign: TextAlign.center,
-            style: const TextStyle(
-              color: AppColors.textSecondary,
-              height: 1.5,
-            ),
-          ),
-          if (filtered) ...[
-            const SizedBox(height: 16),
-            TextButton(
-              onPressed: () {
-                setState(() {
-                  _selectedStatus = null;
-                });
-              },
-              child: const Text('Show All Orders'),
-            ),
-          ],
-        ],
-      ),
+    return WorkspaceEmptyState(
+      icon: Icons.inventory_2_outlined,
+      title: filtered ? 'No matching orders' : 'No orders yet',
+      message: filtered
+          ? 'There are no orders with this status.'
+          : isFisherman
+          ? 'When buyers request your catch, you can confirm the quantity and arrange pickup here.'
+          : 'Choose a catch and submit an order to track its status here.',
+      action: filtered
+          ? 'Show All Orders'
+          : isFisherman
+          ? 'Review my catches'
+          : 'Browse catches',
+      onPressed: () {
+        if (filtered) {
+          setState(() => _selectedStatus = null);
+        } else {
+          AccountShell.selectTab(context, isFisherman ? 1 : 0);
+        }
+      },
     );
   }
 
@@ -286,28 +283,34 @@ class _OrdersScreenState extends State<OrdersScreen> {
     final provider = context.watch<OrdersProvider>();
     final isFisherman = user.isFisherman;
 
-    final List<CatchOrder> orders;
+    final List<CatchOrder> allOrders;
 
     if (isFisherman) {
-      orders = provider.ordersForFisherman(
+      allOrders = provider.ordersForFisherman(
         user.id,
-        status: _selectedStatus,
+
         listingId: widget.listingId,
       );
     } else {
-      orders = provider
-          .ordersForBuyer(
-            user.id,
-            status: _selectedStatus,
-          )
+      allOrders = provider
+          .ordersForBuyer(user.id)
           .where(
             (order) =>
-                widget.listingId == null ||
-                order.listingId == widget.listingId,
+                widget.listingId == null || order.listingId == widget.listingId,
           )
           .toList();
     }
 
+    final orders = allOrders
+        .where((o) => _selectedStatus == null || o.status == _selectedStatus)
+        .toList();
+    String count(OrderStatus status) =>
+        allOrders.where((o) => o.status == status).length.toString();
+    final desktop = WorkspaceColumns.desktop(context);
+    final pairs =
+        desktop &&
+        MediaQuery.sizeOf(context).width >= 1140 &&
+        MediaQuery.textScalerOf(context).scale(14) <= 19;
     return Scaffold(
       appBar: FishConAppBar(
         title: isFisherman ? 'Order Requests' : 'My Orders',
@@ -322,42 +325,85 @@ class _OrdersScreenState extends State<OrdersScreen> {
       body: SafeArea(
         child: Center(
           child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 600),
+            constraints: BoxConstraints(maxWidth: desktop ? 1180 : 600),
             child: ListView.builder(
               padding: const EdgeInsets.all(20),
-              itemCount: orders.isEmpty ? 2 : orders.length + 1,
+              itemCount: orders.isEmpty
+                  ? 2
+                  : (pairs ? (orders.length + 1) ~/ 2 : orders.length) + 1,
               itemBuilder: (context, index) {
                 if (index == 0) {
                   return Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      Text(
-                        isFisherman
-                            ? 'Manage orders for your catches.'
-                            : 'Track your requests and confirmed orders.',
-                        style: const TextStyle(
-                          color: AppColors.textSecondary,
-                          height: 1.5,
-                        ),
+                      HarborBanner(
+                        heading: isFisherman
+                            ? 'Manage your catch orders'
+                            : 'Track your purchases',
+                        description: isFisherman
+                            ? 'Review requests, confirm quantities and coordinate pickup.'
+                            : 'Check which orders are confirmed and ready for pickup.',
+                        symbol: Icons.receipt_long_rounded,
+                        actions: [
+                          FilledButton.icon(
+                            onPressed: () => setState(
+                              () => _selectedStatus =
+                                  _selectedStatus == OrderStatus.pending
+                                  ? null
+                                  : OrderStatus.pending,
+                            ),
+                            icon: const Icon(Icons.schedule, size: 18),
+                            label: Text(
+                              _selectedStatus == OrderStatus.pending
+                                  ? 'See all orders'
+                                  : 'Review pending orders',
+                            ),
+                          ),
+                        ],
                       ),
+                      ...[
+                        ActivityStrip([
+                          (
+                            Icons.receipt_long_outlined,
+                            'Total orders',
+                            allOrders.length.toString(),
+                          ),
+                          (
+                            Icons.schedule,
+                            'Awaiting confirmation',
+                            count(OrderStatus.pending),
+                          ),
+                          (
+                            Icons.local_shipping_outlined,
+                            'Awaiting pickup',
+                            count(OrderStatus.confirmed),
+                          ),
+                          (
+                            Icons.task_alt,
+                            'Completed',
+                            count(OrderStatus.completed),
+                          ),
+                        ]),
+                        const SizedBox(height: 16),
+                      ],
                       if (widget.listingId != null) ...[
                         const SizedBox(height: 8),
-                        const Text(
+                        Text(
                           'Showing orders for the selected catch.',
                           style: TextStyle(
-                            color: AppColors.primary,
+                            color: context.fishColors.primary,
                             fontSize: 13,
                           ),
                         ),
                       ],
-                      const SizedBox(height: 20),
+                      if (widget.listingId != null) const SizedBox(height: 20),
                       _filters(),
                       const SizedBox(height: 16),
                       Text(
                         '${orders.length} '
                         '${orders.length == 1 ? 'order' : 'orders'}',
-                        style: const TextStyle(
-                          color: AppColors.textMuted,
+                        style: TextStyle(
+                          color: context.fishColors.textMuted,
                           fontSize: 13,
                         ),
                       ),
@@ -367,11 +413,18 @@ class _OrdersScreenState extends State<OrdersScreen> {
                 }
 
                 if (orders.isEmpty) {
-                  return _emptyState(
-                    isFisherman: isFisherman,
-                  );
+                  return _emptyState(isFisherman: isFisherman);
                 }
 
+                if (pairs) {
+                  final start = (index - 1) * 2;
+                  return WorkspaceColumns(
+                    children: [
+                      for (final order in orders.skip(start).take(2))
+                        _orderCard(order: order, isFisherman: isFisherman),
+                    ],
+                  );
+                }
                 return _orderCard(
                   order: orders[index - 1],
                   isFisherman: isFisherman,

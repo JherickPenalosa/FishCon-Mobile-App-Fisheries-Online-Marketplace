@@ -1,3 +1,5 @@
+import '../../widgets/workspace_columns.dart';
+
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -7,13 +9,9 @@ import '../../models/catch_order.dart';
 import '../../providers/auth_provider.dart';
 import '../../providers/orders_provider.dart';
 import '../../widgets/fishcon_app_bar.dart';
+import '../../widgets/harbor_banner.dart';
 
-enum _OrderAction {
-  accept,
-  decline,
-  cancel,
-  complete,
-}
+enum _OrderAction { accept, decline, cancel, complete }
 
 class OrderDetailsScreen extends StatefulWidget {
   const OrderDetailsScreen({
@@ -26,17 +24,14 @@ class OrderDetailsScreen extends StatefulWidget {
   final ValueChanged<CatchOrder>? onMessageParticipant;
 
   @override
-  State<OrderDetailsScreen> createState() =>
-      _OrderDetailsScreenState();
+  State<OrderDetailsScreen> createState() => _OrderDetailsScreenState();
 }
 
 class _OrderDetailsScreenState extends State<OrderDetailsScreen> {
   bool _busy = false;
 
   String _number(double value) {
-    return value
-        .toStringAsFixed(2)
-        .replaceFirst(RegExp(r'\.?0+$'), '');
+    return value.toStringAsFixed(2).replaceFirst(RegExp(r'\.?0+$'), '');
   }
 
   String _dateTime(DateTime value) {
@@ -48,11 +43,11 @@ class _OrderDetailsScreenState extends State<OrderDetailsScreen> {
 
   Color _statusColor(OrderStatus status) {
     return switch (status) {
-      OrderStatus.pending => AppColors.warning,
-      OrderStatus.confirmed => AppColors.primary,
-      OrderStatus.completed => AppColors.success,
-      OrderStatus.declined => AppColors.error,
-      OrderStatus.cancelled => AppColors.textMuted,
+      OrderStatus.pending => context.fishColors.warning,
+      OrderStatus.confirmed => context.fishColors.primary,
+      OrderStatus.completed => context.fishColors.success,
+      OrderStatus.declined => context.fishColors.error,
+      OrderStatus.cancelled => context.fishColors.textMuted,
     };
   }
 
@@ -64,28 +59,19 @@ class _OrderDetailsScreenState extends State<OrderDetailsScreen> {
         children: [
           Text(
             label,
-            style: const TextStyle(
-              color: AppColors.textSecondary,
+            style: TextStyle(
+              color: context.fishColors.textSecondary,
               fontSize: 13,
             ),
           ),
           const SizedBox(height: 6),
-          Text(
-            value,
-            style: const TextStyle(
-              fontSize: 16,
-              height: 1.5,
-            ),
-          ),
+          Text(value, style: const TextStyle(fontSize: 16, height: 1.5)),
         ],
       ),
     );
   }
 
-  Widget _section({
-    required String title,
-    required List<Widget> children,
-  }) {
+  Widget _section({required String title, required List<Widget> children}) {
     return Padding(
       padding: const EdgeInsets.only(top: 24),
       child: Column(
@@ -93,8 +79,8 @@ class _OrderDetailsScreenState extends State<OrderDetailsScreen> {
         children: [
           Text(
             title,
-            style: const TextStyle(
-              color: AppColors.primary,
+            style: TextStyle(
+              color: context.fishColors.primary,
               fontSize: 16,
               fontWeight: FontWeight.w600,
             ),
@@ -103,9 +89,9 @@ class _OrderDetailsScreenState extends State<OrderDetailsScreen> {
           Container(
             padding: const EdgeInsets.fromLTRB(20, 20, 20, 4),
             decoration: BoxDecoration(
-              color: AppColors.surface,
+              color: context.fishColors.surface,
               borderRadius: BorderRadius.circular(16),
-              border: Border.all(color: AppColors.border),
+              border: Border.all(color: context.fishColors.border),
             ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -117,10 +103,7 @@ class _OrderDetailsScreenState extends State<OrderDetailsScreen> {
     );
   }
 
-  Future<void> _performAction(
-    CatchOrder order,
-    _OrderAction action,
-  ) async {
+  Future<void> _performAction(CatchOrder order, _OrderAction action) async {
     if (_busy) {
       return;
     }
@@ -133,33 +116,33 @@ class _OrderDetailsScreenState extends State<OrderDetailsScreen> {
 
     final (title, message, buttonLabel) = switch (action) {
       _OrderAction.accept => (
-          'Accept this order?',
-          'Reserve ${_number(order.quantityKg)} kg of '
-              '${order.fishName} for this buyer at '
-              '₱${order.pricePerKg.toStringAsFixed(2)}/kg.',
-          'Accept Order',
-        ),
+        'Accept this order?',
+        'Reserve ${_number(order.quantityKg)} kg of '
+            '${order.fishName} for this buyer at '
+            '₱${order.pricePerKg.toStringAsFixed(2)}/kg.',
+        'Accept Order',
+      ),
       _OrderAction.decline => (
-          'Decline this request?',
-          'The buyer will be notified. No stock has been '
-              'reserved for this pending request.',
-          'Decline Request',
-        ),
+        'Decline this request?',
+        'The buyer will be notified. No stock has been '
+            'reserved for this pending request.',
+        'Decline Request',
+      ),
       _OrderAction.cancel => (
-          'Cancel this order?',
-          order.isConfirmed
-              ? 'The reserved quantity will be released and '
+        'Cancel this order?',
+        order.isConfirmed
+            ? 'The reserved quantity will be released and '
                   'the other participant will be notified.'
-              : 'The fisherman will be notified that you '
+            : 'The fisherman will be notified that you '
                   'cancelled your pending request.',
-          'Cancel Order',
-        ),
+        'Cancel Order',
+      ),
       _OrderAction.complete => (
-          'Mark this order completed?',
-          'Confirm that pickup and payment have both been '
-              'completed. The reserved quantity will be recorded as sold.',
-          'Mark Completed',
-        ),
+        'Mark this order completed?',
+        'Confirm that pickup and payment have both been '
+            'completed. The reserved quantity will be recorded as sold.',
+        'Mark Completed',
+      ),
     };
 
     setState(() {
@@ -206,21 +189,21 @@ class _OrderDetailsScreenState extends State<OrderDetailsScreen> {
       // The provider rechecks ownership, status, and stock.
       final error = switch (action) {
         _OrderAction.accept => provider.acceptOrder(
-            fisherman: actor,
-            orderId: order.id,
-          ),
+          fisherman: actor,
+          orderId: order.id,
+        ),
         _OrderAction.decline => provider.declineOrder(
-            fisherman: actor,
-            orderId: order.id,
-          ),
+          fisherman: actor,
+          orderId: order.id,
+        ),
         _OrderAction.cancel => provider.cancelOrder(
-            actor: actor,
-            orderId: order.id,
-          ),
+          actor: actor,
+          orderId: order.id,
+        ),
         _OrderAction.complete => provider.completeOrder(
-            fisherman: actor,
-            orderId: order.id,
-          ),
+          fisherman: actor,
+          orderId: order.id,
+        ),
       };
 
       final successMessage = switch (action) {
@@ -230,11 +213,8 @@ class _OrderDetailsScreenState extends State<OrderDetailsScreen> {
         _OrderAction.complete => 'Order marked completed',
       };
 
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(error ?? successMessage),
-        ),
-      );
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(error ?? successMessage)));
     } finally {
       if (mounted) {
         setState(() {
@@ -289,12 +269,8 @@ class _OrderDetailsScreenState extends State<OrderDetailsScreen> {
         ],
         if (widget.onMessageParticipant != null)
           OutlinedButton(
-            onPressed: _busy
-                ? null
-                : () => widget.onMessageParticipant!(order),
-            child: Text(
-              isFisherman ? 'Message Buyer' : 'Message Fisherman',
-            ),
+            onPressed: _busy ? null : () => widget.onMessageParticipant!(order),
+            child: Text(isFisherman ? 'Message Buyer' : 'Message Fisherman'),
           ),
       ],
     );
@@ -309,17 +285,12 @@ class _OrderDetailsScreenState extends State<OrderDetailsScreen> {
       return const SizedBox.shrink();
     }
 
-    final order = context
-        .watch<OrdersProvider>()
-        .orderById(widget.orderId);
+    final order = context.watch<OrdersProvider>().orderById(widget.orderId);
 
-    final isFisherman = order != null &&
-        user.isFisherman &&
-        order.fishermanId == user.id;
+    final isFisherman =
+        order != null && user.isFisherman && order.fishermanId == user.id;
 
-    final isBuyer = order != null &&
-        user.isBuyer &&
-        order.buyerId == user.id;
+    final isBuyer = order != null && user.isBuyer && order.buyerId == user.id;
 
     final appBar = FishConAppBar(
       title: 'Order Details',
@@ -369,139 +340,170 @@ class _OrderDetailsScreenState extends State<OrderDetailsScreen> {
         body: SafeArea(
           child: Center(
             child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 600),
+              constraints: BoxConstraints(
+                maxWidth: WorkspaceColumns.desktop(context) ? 1080 : 600,
+              ),
               child: ListView(
                 padding: const EdgeInsets.all(20),
                 children: [
-                  Text(
-                    order.fishName,
-                    style: const TextStyle(
-                      fontSize: 27,
-                      fontWeight: FontWeight.w700,
-                    ),
+                  HarborBanner(
+                    heading: order.fishName,
+                    description:
+                        '${_number(order.quantityKg)} kg · ₱${order.totalAmount.toStringAsFixed(2)}',
+                    symbol: Icons.receipt_long_outlined,
+                    actions: const [],
                   ),
-                  const SizedBox(height: 10),
-                  Text(
-                    order.status.label,
-                    style: TextStyle(
-                      color: _statusColor(order.status),
-                      fontSize: 17,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                  const SizedBox(height: 8),
-                  Text(
-                    'Order reference: ${order.id}',
-                    style: const TextStyle(
-                      color: AppColors.textMuted,
-                      fontSize: 12,
-                    ),
-                  ),
-                  _section(
-                    title: 'Order Summary',
+                  Wrap(
+                    spacing: 12,
+                    runSpacing: 8,
+                    crossAxisAlignment: WrapCrossAlignment.center,
                     children: [
-                      _detail(
-                        'Quantity',
-                        '${_number(order.quantityKg)} kg',
-                      ),
-                      _detail(
-                        'Price per kilogram',
-                        '₱${order.pricePerKg.toStringAsFixed(2)}',
-                      ),
-                      _detail(
-                        'Total amount',
-                        '₱${order.totalAmount.toStringAsFixed(2)}',
-                      ),
-                      _detail(
-                        'Buyer note',
-                        order.buyerNote.isEmpty
-                            ? 'No note provided'
-                            : order.buyerNote,
-                      ),
-                    ],
-                  ),
-                  _section(
-                    title: 'Participants',
-                    children: [
-                      _detail(
-                        'Buyer',
-                        buyer?.fullName ?? 'Profile unavailable',
-                      ),
-                      if (buyer != null)
-                        _detail(
-                          'Buyer contact number',
-                          buyer.contactNumber,
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 6,
                         ),
-                      _detail(
-                        'Fisherman',
-                        fisherman?.fullName ?? 'Profile unavailable',
-                      ),
-                      if (fisherman != null)
-                        _detail(
-                          'Fisherman contact number',
-                          fisherman.contactNumber,
+                        decoration: BoxDecoration(
+                          color: _statusColor(order.status)
+                              .withValues(alpha: .13),
+                          borderRadius: BorderRadius.circular(20),
                         ),
-                    ],
-                  ),
-                  _section(
-                    title: 'Pickup and Payment',
-                    children: [
-                      _detail(
-                        'Pickup / landing location',
-                        '${order.pickupLocation}\n'
-                        '${order.locationLabel}',
-                      ),
-                      const Padding(
-                        padding: EdgeInsets.only(bottom: 16),
                         child: Text(
-                          'Arrange pickup and payment directly '
-                          'with the other participant.',
+                          order.status.label,
                           style: TextStyle(
-                            color: AppColors.textSecondary,
-                            height: 1.5,
+                            color: _statusColor(order.status),
+                            fontWeight: FontWeight.w700,
                           ),
+                        ),
+                      ),
+                      Text(
+                        'Order reference: ${order.id}',
+                        style: TextStyle(
+                          color: context.fishColors.textSecondary,
+                          fontSize: 12,
                         ),
                       ),
                     ],
                   ),
-                  _section(
-                    title: 'Order History',
+                  WorkspaceColumns(
                     children: [
-                      _detail(
-                        'Request submitted',
-                        _dateTime(order.createdAt),
-                      ),
-                      if (order.confirmedAt != null)
-                        _detail(
-                          'Confirmed',
-                          _dateTime(order.confirmedAt!),
-                        ),
-                      if (order.completedAt != null)
-                        _detail(
-                          'Completed',
-                          _dateTime(order.completedAt!),
-                        ),
-                      if (order.declinedAt != null)
-                        _detail(
-                          'Declined',
-                          _dateTime(order.declinedAt!),
-                        ),
-                      if (order.cancelledAt != null) ...[
-                        _detail(
-                          'Cancelled',
-                          _dateTime(order.cancelledAt!),
-                        ),
-                        _detail(
-                          'Cancelled by',
-                          cancelledBy?.fullName ??
-                              'Profile unavailable',
-                        ),
-                        if (order.cancellationReason.isNotEmpty)
-                          _detail(
-                            'Cancellation reason',
-                            order.cancellationReason,
+                      Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          _section(
+                            title: 'Order Summary',
+                            children: [
+                              _detail(
+                                'Quantity',
+                                '${_number(order.quantityKg)} kg',
+                              ),
+                              _detail(
+                                'Price per kilogram',
+                                '₱${order.pricePerKg.toStringAsFixed(2)}',
+                              ),
+                              _detail(
+                                'Total amount',
+                                '₱${order.totalAmount.toStringAsFixed(2)}',
+                              ),
+                              _detail(
+                                'Buyer note',
+                                order.buyerNote.isEmpty
+                                    ? 'No note provided'
+                                    : order.buyerNote,
+                              ),
+                            ],
                           ),
-                      ],
+                          _section(
+                            title: 'Pickup and Payment',
+                            children: [
+                              _detail(
+                                'Pickup / landing location',
+                                '${order.pickupLocation}\n'
+                                    '${order.locationLabel}',
+                              ),
+                              Padding(
+                                padding: EdgeInsets.only(bottom: 16),
+                                child: Text(
+                                  'Arrange pickup and payment directly '
+                                  'with the other participant.',
+                                  style: TextStyle(
+                                    color: context.fishColors.textSecondary,
+                                    height: 1.5,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ],
+                      ),
+                      Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          _section(
+                            title: 'Participants',
+                            children: [
+                              _detail(
+                                'Buyer',
+                                buyer?.fullName ?? 'Profile unavailable',
+                              ),
+                              if (buyer != null)
+                                _detail(
+                                  'Buyer contact number',
+                                  buyer.contactNumber,
+                                ),
+                              _detail(
+                                'Fisherman',
+                                fisherman?.fullName ?? 'Profile unavailable',
+                              ),
+                              if (fisherman != null)
+                                _detail(
+                                  'Fisherman contact number',
+                                  fisherman.contactNumber,
+                                ),
+                            ],
+                          ),
+                          _section(
+                            title: 'Order History',
+                            children: [
+                              _detail(
+                                'Request submitted',
+                                _dateTime(order.createdAt),
+                              ),
+                              if (order.confirmedAt != null)
+                                _detail(
+                                  'Confirmed',
+                                  _dateTime(order.confirmedAt!),
+                                ),
+                              if (order.completedAt != null)
+                                _detail(
+                                  'Completed',
+                                  _dateTime(order.completedAt!),
+                                ),
+                              if (order.declinedAt != null)
+                                _detail(
+                                  'Declined',
+                                  _dateTime(order.declinedAt!),
+                                ),
+                              if (order.cancelledAt != null) ...[
+                                _detail(
+                                  'Cancelled',
+                                  _dateTime(order.cancelledAt!),
+                                ),
+                                _detail(
+                                  'Cancelled by',
+                                  cancelledBy?.fullName ??
+                                      'Profile unavailable',
+                                ),
+                                if (order.cancellationReason.isNotEmpty)
+                                  _detail(
+                                    'Cancellation reason',
+                                    order.cancellationReason,
+                                  ),
+                              ],
+                            ],
+                          ),
+                        ],
+                      ),
                     ],
                   ),
                   const SizedBox(height: 28),
