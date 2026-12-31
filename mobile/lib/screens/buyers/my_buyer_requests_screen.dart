@@ -1,3 +1,5 @@
+import '../../widgets/workspace_columns.dart';
+
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -10,38 +12,29 @@ import '../../providers/auth_provider.dart';
 import '../../providers/buyer_requests_provider.dart';
 import '../../providers/comments_provider.dart';
 import '../../widgets/fishcon_app_bar.dart';
+import '../../widgets/harbor_banner.dart';
 import '../../widgets/post_comments_section.dart';
 import 'buyer_request_details_screen.dart';
 import 'buyer_request_form_screen.dart';
 
-enum _RequestAction {
-  changeStatus,
-  delete,
-}
+enum _RequestAction { changeStatus, delete }
 
 /// Lets buyers manage their own public fish requests.
 class MyBuyerRequestsScreen extends StatefulWidget {
-  const MyBuyerRequestsScreen({
-    super.key,
-    required this.onCatchSelected,
-  });
+  const MyBuyerRequestsScreen({super.key, required this.onCatchSelected});
 
   final ValueChanged<CatchListing> onCatchSelected;
 
   @override
-  State<MyBuyerRequestsScreen> createState() =>
-      _MyBuyerRequestsScreenState();
+  State<MyBuyerRequestsScreen> createState() => _MyBuyerRequestsScreenState();
 }
 
-class _MyBuyerRequestsScreenState
-    extends State<MyBuyerRequestsScreen> {
+class _MyBuyerRequestsScreenState extends State<MyBuyerRequestsScreen> {
   BuyerRequestStatus? _selectedStatus;
   bool _processing = false;
 
   String _number(double value) {
-    return value
-        .toStringAsFixed(2)
-        .replaceFirst(RegExp(r'\.?0+$'), '');
+    return value.toStringAsFixed(2).replaceFirst(RegExp(r'\.?0+$'), '');
   }
 
   String _dateLabel(DateTime value) {
@@ -56,9 +49,7 @@ class _MyBuyerRequestsScreenState
 
     Navigator.of(context).push<bool>(
       MaterialPageRoute<bool>(
-        builder: (_) => BuyerRequestFormScreen(
-          requestId: requestId,
-        ),
+        builder: (_) => BuyerRequestFormScreen(requestId: requestId),
       ),
     );
   }
@@ -107,22 +98,22 @@ class _MyBuyerRequestsScreenState
     final title = deleting
         ? 'Delete this request?'
         : request.isOpen
-            ? 'Close this request?'
-            : 'Reopen this request?';
+        ? 'Close this request?'
+        : 'Reopen this request?';
 
     final message = deleting
         ? 'This post and its public thread will no longer be '
-            'accessible. Existing catch orders are unaffected.'
+              'accessible. Existing catch orders are unaffected.'
         : request.isOpen
-            ? 'Fishermen will see that this request is closed. '
-                'Existing comments will remain viewable.'
-            : 'Fishermen will be able to respond to this request again.';
+        ? 'Fishermen will see that this request is closed. '
+              'Existing comments will remain viewable.'
+        : 'Fishermen will be able to respond to this request again.';
 
     final buttonLabel = deleting
         ? 'Delete Request'
         : request.isOpen
-            ? 'Close Request'
-            : 'Reopen Request';
+        ? 'Close Request'
+        : 'Reopen Request';
 
     setState(() {
       _processing = true;
@@ -166,10 +157,7 @@ class _MyBuyerRequestsScreenState
       final provider = context.read<BuyerRequestsProvider>();
 
       final error = deleting
-          ? provider.deleteRequest(
-              owner: owner,
-              requestId: request.id,
-            )
+          ? provider.deleteRequest(owner: owner, requestId: request.id)
           : provider.setStatus(
               owner: owner,
               requestId: request.id,
@@ -181,14 +169,11 @@ class _MyBuyerRequestsScreenState
       final successMessage = deleting
           ? 'Buyer request deleted'
           : request.isOpen
-              ? 'Buyer request closed'
-              : 'Buyer request reopened';
+          ? 'Buyer request closed'
+          : 'Buyer request reopened';
 
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(error ?? successMessage),
-        ),
-      );
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(error ?? successMessage)));
     } finally {
       if (mounted) {
         setState(() {
@@ -226,20 +211,15 @@ class _MyBuyerRequestsScreenState
     );
   }
 
-  Widget _requestCard(
-    BuyerRequest request, {
-    required int commentCount,
-  }) {
+  Widget _requestCard(BuyerRequest request, {required int commentCount}) {
     return Padding(
       key: ValueKey(request.id),
       padding: const EdgeInsets.only(bottom: 14),
       child: Material(
-        color: AppColors.surface,
+        color: context.fishColors.surface,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(16),
-          side: const BorderSide(
-            color: AppColors.border,
-          ),
+          side: BorderSide(color: context.fishColors.border),
         ),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
@@ -278,10 +258,7 @@ class _MyBuyerRequestsScreenState
                             break;
 
                           case 'delete':
-                            _manageRequest(
-                              request,
-                              _RequestAction.delete,
-                            );
+                            _manageRequest(request, _RequestAction.delete);
                             break;
                         }
                       },
@@ -293,9 +270,7 @@ class _MyBuyerRequestsScreenState
                         PopupMenuItem(
                           value: 'status',
                           child: Text(
-                            request.isOpen
-                                ? 'Close Request'
-                                : 'Reopen Request',
+                            request.isOpen ? 'Close Request' : 'Reopen Request',
                           ),
                         ),
                         const PopupMenuItem(
@@ -309,8 +284,8 @@ class _MyBuyerRequestsScreenState
                 const SizedBox(height: 8),
                 Text(
                   '${_number(request.quantityNeededKg)} kg needed',
-                  style: const TextStyle(
-                    color: AppColors.primary,
+                  style: TextStyle(
+                    color: context.fishColors.primary,
                     fontSize: 16,
                     fontWeight: FontWeight.w600,
                   ),
@@ -320,17 +295,15 @@ class _MyBuyerRequestsScreenState
                   request.budgetPerKg == null
                       ? 'Budget not specified'
                       : 'Budget: ₱${_number(request.budgetPerKg!)}/kg',
-                  style: const TextStyle(
-                    color: AppColors.textSecondary,
-                  ),
+                  style: TextStyle(color: context.fishColors.textSecondary),
                 ),
                 const SizedBox(height: 12),
                 Text(
                   request.description,
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    color: AppColors.textSecondary,
+                  style: TextStyle(
+                    color: context.fishColors.textSecondary,
                     height: 1.5,
                   ),
                 ),
@@ -339,16 +312,16 @@ class _MyBuyerRequestsScreenState
                   request.status.label,
                   style: TextStyle(
                     color: request.isOpen
-                        ? AppColors.success
-                        : AppColors.textMuted,
+                        ? context.fishColors.success
+                        : context.fishColors.textMuted,
                     fontWeight: FontWeight.w600,
                   ),
                 ),
                 const SizedBox(height: 6),
                 Text(
                   'Posted ${_dateLabel(request.postedAt)}',
-                  style: const TextStyle(
-                    color: AppColors.textMuted,
+                  style: TextStyle(
+                    color: context.fishColors.textMuted,
                     fontSize: 12,
                   ),
                 ),
@@ -357,8 +330,8 @@ class _MyBuyerRequestsScreenState
                   '$commentCount '
                   '${commentCount == 1 ? 'comment or reply' : 'comments and replies'}'
                   ' · View Post',
-                  style: const TextStyle(
-                    color: AppColors.primary,
+                  style: TextStyle(
+                    color: context.fishColors.primary,
                     fontSize: 13,
                     fontWeight: FontWeight.w600,
                   ),
@@ -413,50 +386,53 @@ class _MyBuyerRequestsScreenState
     final comments = context.watch<CommentsProvider>();
 
     final allRequests = provider.requestsFor(user.id);
-    final visibleRequests = allRequests.where(
-      (request) =>
-          _selectedStatus == null ||
-          request.status == _selectedStatus,
-    ).toList();
+    final visibleRequests = allRequests
+        .where(
+          (request) =>
+              _selectedStatus == null || request.status == _selectedStatus,
+        )
+        .toList();
 
+    final desktop = WorkspaceColumns.desktop(context);
     return Scaffold(
       appBar: appBar,
       body: SafeArea(
         child: Center(
           child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 600),
+            constraints: BoxConstraints(maxWidth: desktop ? 1180 : 600),
             child: ListView.builder(
               padding: const EdgeInsets.all(20),
               itemCount: visibleRequests.isEmpty
                   ? 2
-                  : visibleRequests.length + 1,
+                  : (desktop
+                            ? (visibleRequests.length + 1) ~/ 2
+                            : visibleRequests.length) +
+                        1,
               itemBuilder: (context, index) {
                 if (index == 0) {
                   return Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      const Text(
-                        'Let fishermen know what you need.',
-                        style: TextStyle(
-                          color: AppColors.textSecondary,
-                          height: 1.5,
-                        ),
+                      HarborBanner(
+                        heading: 'Your buying requests',
+                        description:
+                            '${allRequests.where((item) => item.isOpen).length} open · ${allRequests.length} total',
+                        symbol: Icons.campaign_outlined,
+                        actions: [
+                          FilledButton.icon(
+                            onPressed: _processing ? null : () => _openForm(),
+                            icon: const Icon(Icons.add, size: 18),
+                            label: const Text('Create Buyer Request'),
+                          ),
+                        ],
                       ),
-                      const SizedBox(height: 20),
-                      ElevatedButton(
-                        onPressed: _processing
-                            ? null
-                            : () => _openForm(),
-                        child: const Text('Create Buyer Request'),
-                      ),
-                      const SizedBox(height: 24),
                       _filters(),
                       const SizedBox(height: 16),
                       Text(
                         '${visibleRequests.length} '
                         '${visibleRequests.length == 1 ? 'request' : 'requests'}',
-                        style: const TextStyle(
-                          color: AppColors.textMuted,
+                        style: TextStyle(
+                          color: context.fishColors.textMuted,
                           fontSize: 13,
                         ),
                       ),
@@ -484,12 +460,12 @@ class _MyBuyerRequestsScreenState
                         Text(
                           allRequests.isEmpty
                               ? 'Create a request to tell fishermen '
-                                  'what fish you are looking for.'
+                                    'what fish you are looking for.'
                               : 'Choose another status filter '
-                                  'to view your other posts.',
+                                    'to view your other posts.',
                           textAlign: TextAlign.center,
-                          style: const TextStyle(
-                            color: AppColors.textSecondary,
+                          style: TextStyle(
+                            color: context.fishColors.textSecondary,
                             height: 1.5,
                           ),
                         ),
@@ -498,14 +474,19 @@ class _MyBuyerRequestsScreenState
                   );
                 }
 
-                final request = visibleRequests[index - 1];
-
-                return _requestCard(
-                  request,
-                  commentCount: comments.commentCountFor(
-                    postType: CommentPostType.buyerRequest,
-                    postId: request.id,
-                  ),
+                final first = (index - 1) * (desktop ? 2 : 1);
+                return WorkspaceColumns(
+                  children: [
+                    for (final request
+                        in visibleRequests.skip(first).take(desktop ? 2 : 1))
+                      _requestCard(
+                        request,
+                        commentCount: comments.commentCountFor(
+                          postType: CommentPostType.buyerRequest,
+                          postId: request.id,
+                        ),
+                      ),
+                  ],
                 );
               },
             ),

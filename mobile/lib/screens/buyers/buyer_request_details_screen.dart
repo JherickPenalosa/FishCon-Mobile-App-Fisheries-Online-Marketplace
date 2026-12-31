@@ -1,3 +1,5 @@
+import '../../widgets/workspace_columns.dart';
+
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -7,6 +9,7 @@ import '../../models/buyer_request.dart';
 import '../../providers/auth_provider.dart';
 import '../../providers/buyer_requests_provider.dart';
 import '../../widgets/fishcon_app_bar.dart';
+import '../../widgets/harbor_banner.dart';
 
 class BuyerRequestDetailsScreen extends StatelessWidget {
   const BuyerRequestDetailsScreen({
@@ -23,15 +26,11 @@ class BuyerRequestDetailsScreen extends StatelessWidget {
   final ValueChanged<BuyerRequest>? onEditRequest;
 
   /// The comments section will be supplied when its provider is ready.
-  final Widget Function(
-    BuildContext context,
-    BuyerRequest request,
-  )? commentsBuilder;
+  final Widget Function(BuildContext context, BuyerRequest request)?
+  commentsBuilder;
 
   String _number(double value) {
-    return value
-        .toStringAsFixed(2)
-        .replaceFirst(RegExp(r'\.?0+$'), '');
+    return value.toStringAsFixed(2).replaceFirst(RegExp(r'\.?0+$'), '');
   }
 
   String _dateTime(DateTime value) {
@@ -44,10 +43,7 @@ class BuyerRequestDetailsScreen extends StatelessWidget {
         ' · $hour:$minute $period';
   }
 
-  Widget _section({
-    required String title,
-    required Widget child,
-  }) {
+  Widget _section({required String title, required Widget child}) {
     return Padding(
       padding: const EdgeInsets.only(top: 24),
       child: Column(
@@ -55,10 +51,7 @@ class BuyerRequestDetailsScreen extends StatelessWidget {
         children: [
           Text(
             title,
-            style: const TextStyle(
-              fontSize: 16,
-              fontWeight: FontWeight.w600,
-            ),
+            style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
           ),
           const SizedBox(height: 10),
           child,
@@ -74,9 +67,7 @@ class BuyerRequestDetailsScreen extends StatelessWidget {
     final auth = context.read<AuthProvider>();
     final owner = auth.currentUser;
 
-    if (owner == null ||
-        !owner.isBuyer ||
-        owner.id != request.buyerId) {
+    if (owner == null || !owner.isBuyer || owner.id != request.buyerId) {
       return;
     }
 
@@ -94,9 +85,9 @@ class BuyerRequestDetailsScreen extends StatelessWidget {
           content: Text(
             request.isOpen
                 ? 'Fishermen will see that you are no longer '
-                    'looking for fish through this post.'
+                      'looking for fish through this post.'
                 : 'Fishermen will see that you are looking '
-                    'for fish through this post again.',
+                      'for fish through this post again.',
           ),
           actions: [
             TextButton(
@@ -109,9 +100,7 @@ class BuyerRequestDetailsScreen extends StatelessWidget {
               onPressed: () {
                 Navigator.of(dialogContext).pop(true);
               },
-              child: Text(
-                request.isOpen ? 'Close Request' : 'Reopen Request',
-              ),
+              child: Text(request.isOpen ? 'Close Request' : 'Reopen Request'),
             ),
           ],
         );
@@ -129,10 +118,10 @@ class BuyerRequestDetailsScreen extends StatelessWidget {
     }
 
     final error = context.read<BuyerRequestsProvider>().setStatus(
-          owner: currentUser,
-          requestId: request.id,
-          status: nextStatus,
-        );
+      owner: currentUser,
+      requestId: request.id,
+      status: nextStatus,
+    );
 
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
@@ -155,9 +144,9 @@ class BuyerRequestDetailsScreen extends StatelessWidget {
       return const SizedBox.shrink();
     }
 
-    final request = context
-        .watch<BuyerRequestsProvider>()
-        .requestById(requestId);
+    final request = context.watch<BuyerRequestsProvider>().requestById(
+      requestId,
+    );
 
     final appBar = FishConAppBar(
       title: 'Buyer Request',
@@ -193,184 +182,181 @@ class BuyerRequestDetailsScreen extends StatelessWidget {
       body: SafeArea(
         child: Center(
           child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 600),
+            constraints: BoxConstraints(
+              maxWidth: WorkspaceColumns.desktop(context) ? 1180 : 600,
+            ),
             child: ListView(
               padding: const EdgeInsets.all(20),
               children: [
-                Container(
-                  padding: const EdgeInsets.all(20),
-                  decoration: BoxDecoration(
-                    color: AppColors.surface,
-                    borderRadius: BorderRadius.circular(16),
-                    border: Border.all(
-                      color: AppColors.border,
-                    ),
-                  ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      Row(
-                        crossAxisAlignment: CrossAxisAlignment.start,
+                HarborBanner(
+                  heading: 'Looking for ${request.fishName}',
+                  description: '${_number(request.quantityNeededKg)} kg needed',
+                  symbol: Icons.shopping_basket_outlined,
+                  actions: const [],
+                ),
+                WorkspaceColumns(
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.all(20),
+                      decoration: BoxDecoration(
+                        color: context.fishColors.surface,
+                        borderRadius: BorderRadius.circular(16),
+                        border: Border.all(color: context.fishColors.border),
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
-                          CircleAvatar(
-                            backgroundColor:
-                                AppColors.selectedBackground,
-                            foregroundColor: AppColors.primary,
-                            child: Text(buyer?.initials ?? '?'),
-                          ),
-                          const SizedBox(width: 12),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment:
-                                  CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  buyer?.fullName ??
-                                      'Profile unavailable',
-                                  style: const TextStyle(
-                                    fontSize: 17,
-                                    fontWeight: FontWeight.w600,
-                                  ),
-                                ),
-                                if (buyer != null &&
-                                    buyer.businessName.isNotEmpty) ...[
-                                  const SizedBox(height: 4),
-                                  Text(
-                                    buyer.businessName,
-                                    style: const TextStyle(
-                                      color: AppColors.textSecondary,
-                                      height: 1.4,
+                          Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              CircleAvatar(
+                                backgroundColor:
+                                    context.fishColors.selectedBackground,
+                                foregroundColor: context.fishColors.primary,
+                                child: Text(buyer?.initials ?? '?'),
+                              ),
+                              const SizedBox(width: 12),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      buyer?.fullName ?? 'Profile unavailable',
+                                      style: const TextStyle(
+                                        fontSize: 17,
+                                        fontWeight: FontWeight.w600,
+                                      ),
                                     ),
-                                  ),
-                                ],
-                                const SizedBox(height: 4),
-                                Text(
-                                  'Posted ${_dateTime(request.postedAt)}',
-                                  style: const TextStyle(
-                                    color: AppColors.textMuted,
-                                    fontSize: 12,
-                                    height: 1.5,
-                                  ),
+                                    if (buyer != null &&
+                                        buyer.businessName.isNotEmpty) ...[
+                                      const SizedBox(height: 4),
+                                      Text(
+                                        buyer.businessName,
+                                        style: TextStyle(
+                                          color:
+                                              context.fishColors.textSecondary,
+                                          height: 1.4,
+                                        ),
+                                      ),
+                                    ],
+                                    const SizedBox(height: 4),
+                                    Text(
+                                      'Posted ${_dateTime(request.postedAt)}',
+                                      style: TextStyle(
+                                        color: context.fishColors.textMuted,
+                                        fontSize: 12,
+                                        height: 1.5,
+                                      ),
+                                    ),
+                                  ],
                                 ),
-                              ],
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 24),
+                          if (isOwner) ...[
+                            Text(
+                              'Your request',
+                              style: TextStyle(
+                                color: context.fishColors.primary,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                            const SizedBox(height: 8),
+                          ],
+                          const Divider(height: 24),
+                          Text(
+                            request.budgetPerKg == null
+                                ? 'Budget not specified'
+                                : 'Budget: '
+                                      '₱${_number(request.budgetPerKg!)}/kg',
+                            style: TextStyle(
+                              color: context.fishColors.textSecondary,
+                              height: 1.5,
                             ),
                           ),
-                        ],
-                      ),
-                      const SizedBox(height: 24),
-                      if (isOwner) ...[
-                        const Text(
-                          'Your request',
-                          style: TextStyle(
-                            color: AppColors.primary,
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
-                        const SizedBox(height: 8),
-                      ],
-                      Text(
-                        'Looking for ${request.fishName}',
-                        style: const TextStyle(
-                          fontSize: 25,
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
-                      const SizedBox(height: 12),
-                      Text(
-                        '${_number(request.quantityNeededKg)} kg needed',
-                        style: const TextStyle(
-                          color: AppColors.primary,
-                          fontSize: 19,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                      const SizedBox(height: 8),
-                      Text(
-                        request.budgetPerKg == null
-                            ? 'Budget not specified'
-                            : 'Budget: '
-                                '₱${_number(request.budgetPerKg!)}/kg',
-                        style: const TextStyle(
-                          color: AppColors.textSecondary,
-                          height: 1.5,
-                        ),
-                      ),
-                      const SizedBox(height: 12),
-                      Text(
-                        request.status.label,
-                        style: TextStyle(
-                          color: request.isOpen
-                              ? AppColors.success
-                              : AppColors.textMuted,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                      _section(
-                        title: 'Location',
-                        child: Text(
-                          request.locationLabel,
-                          style: const TextStyle(
-                            color: AppColors.textSecondary,
-                            height: 1.5,
-                          ),
-                        ),
-                      ),
-                      _section(
-                        title: 'Request Details',
-                        child: Text(
-                          request.description,
-                          style: const TextStyle(
-                            color: AppColors.textSecondary,
-                            height: 1.6,
-                          ),
-                        ),
-                      ),
-                      if (!request.isOpen) ...[
-                        const SizedBox(height: 20),
-                        const Text(
-                          'This request is closed. The buyer is no '
-                          'longer seeking fish through this post.',
-                          style: TextStyle(
-                            color: AppColors.textSecondary,
-                            height: 1.5,
-                          ),
-                        ),
-                      ],
-                      if (isOwner) ...[
-                        const SizedBox(height: 24),
-                        if (onEditRequest != null) ...[
-                          ElevatedButton(
-                            onPressed: () => onEditRequest!(request),
-                            child: const Text('Edit Request'),
-                          ),
                           const SizedBox(height: 12),
-                        ],
-                        OutlinedButton(
-                          onPressed: () {
-                            _confirmStatusChange(context, request);
-                          },
-                          child: Text(
-                            request.isOpen
-                                ? 'Close Request'
-                                : 'Reopen Request',
+                          Text(
+                            request.status.label,
+                            style: TextStyle(
+                              color: request.isOpen
+                                  ? context.fishColors.success
+                                  : context.fishColors.textMuted,
+                              fontWeight: FontWeight.w600,
+                            ),
                           ),
+                          _section(
+                            title: 'Location',
+                            child: Text(
+                              request.locationLabel,
+                              style: TextStyle(
+                                color: context.fishColors.textSecondary,
+                                height: 1.5,
+                              ),
+                            ),
+                          ),
+                          _section(
+                            title: 'Request Details',
+                            child: Text(
+                              request.description,
+                              style: TextStyle(
+                                color: context.fishColors.textSecondary,
+                                height: 1.6,
+                              ),
+                            ),
+                          ),
+                          if (!request.isOpen) ...[
+                            const SizedBox(height: 20),
+                            Text(
+                              'This request is closed. The buyer is no '
+                              'longer seeking fish through this post.',
+                              style: TextStyle(
+                                color: context.fishColors.textSecondary,
+                                height: 1.5,
+                              ),
+                            ),
+                          ],
+                          if (isOwner) ...[
+                            const SizedBox(height: 24),
+                            if (onEditRequest != null) ...[
+                              ElevatedButton(
+                                onPressed: () => onEditRequest!(request),
+                                child: const Text('Edit Request'),
+                              ),
+                              const SizedBox(height: 12),
+                            ],
+                            OutlinedButton(
+                              onPressed: () {
+                                _confirmStatusChange(context, request);
+                              },
+                              child: Text(
+                                request.isOpen
+                                    ? 'Close Request'
+                                    : 'Reopen Request',
+                              ),
+                            ),
+                          ] else if (onMessageBuyer != null) ...[
+                            const SizedBox(height: 24),
+                            OutlinedButton(
+                              onPressed: buyer == null
+                                  ? null
+                                  : () => onMessageBuyer!(request),
+                              child: const Text('Message Buyer'),
+                            ),
+                          ],
+                        ],
+                      ),
+                    ),
+                    if (commentsBuilder != null) ...[
+                      Padding(
+                        padding: EdgeInsets.only(
+                          top: WorkspaceColumns.desktop(context) ? 0 : 24,
                         ),
-                      ] else if (onMessageBuyer != null) ...[
-                        const SizedBox(height: 24),
-                        OutlinedButton(
-                          onPressed: buyer == null
-                              ? null
-                              : () => onMessageBuyer!(request),
-                          child: const Text('Message Buyer'),
-                        ),
-                      ],
+                        child: commentsBuilder!(context, request),
+                      ),
                     ],
-                  ),
+                  ],
                 ),
-                if (commentsBuilder != null) ...[
-                  const SizedBox(height: 24),
-                  commentsBuilder!(context, request),
-                ],
                 const SizedBox(height: 20),
               ],
             ),

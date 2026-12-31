@@ -1,3 +1,7 @@
+import '../../widgets/confirm_action.dart';
+import '../../widgets/marketplace_form.dart';
+import '../../widgets/workspace_columns.dart';
+
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -7,23 +11,19 @@ import '../../providers/auth_provider.dart';
 import '../../providers/buyer_requests_provider.dart';
 import '../../providers/settings_provider.dart';
 import '../../widgets/fishcon_app_bar.dart';
+import '../../widgets/harbor_banner.dart';
 
 class BuyerRequestFormScreen extends StatefulWidget {
-  const BuyerRequestFormScreen({
-    super.key,
-    this.requestId,
-  });
+  const BuyerRequestFormScreen({super.key, this.requestId});
 
   /// Leave empty to create a post; supply an ID to edit one.
   final String? requestId;
 
   @override
-  State<BuyerRequestFormScreen> createState() =>
-      _BuyerRequestFormScreenState();
+  State<BuyerRequestFormScreen> createState() => _BuyerRequestFormScreenState();
 }
 
-class _BuyerRequestFormScreenState
-    extends State<BuyerRequestFormScreen> {
+class _BuyerRequestFormScreenState extends State<BuyerRequestFormScreen> {
   final _formKey = GlobalKey<FormState>();
 
   final _fishController = TextEditingController();
@@ -46,17 +46,21 @@ class _BuyerRequestFormScreenState
   bool get _editing => widget.requestId != null;
 
   List<TextEditingController> get _controllers => [
-        _fishController,
-        _quantityController,
-        _budgetController,
-        _cityController,
-        _barangayController,
-        _descriptionController,
-      ];
+    _fishController,
+    _quantityController,
+    _budgetController,
+    _cityController,
+    _barangayController,
+    _descriptionController,
+  ];
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
+    AccountShell.registerFormGuard(
+      context,
+      () async => mounted && !_busy && await _canLeave(),
+    );
 
     if (_initialized) {
       return;
@@ -74,9 +78,9 @@ class _BuyerRequestFormScreenState
     _accountId = user.id;
 
     if (_editing) {
-      final request = context
-          .read<BuyerRequestsProvider>()
-          .requestById(widget.requestId!);
+      final request = context.read<BuyerRequestsProvider>().requestById(
+        widget.requestId!,
+      );
 
       if (request == null) {
         _loadError = 'This buyer request is no longer available.';
@@ -118,9 +122,7 @@ class _BuyerRequestFormScreenState
   }
 
   String _number(double value) {
-    return value
-        .toStringAsFixed(2)
-        .replaceFirst(RegExp(r'\.?0+$'), '');
+    return value.toStringAsFixed(2).replaceFirst(RegExp(r'\.?0+$'), '');
   }
 
   void _markChanged() {
@@ -154,30 +156,9 @@ class _BuyerRequestFormScreenState
 
     _confirmingExit = true;
 
-    final discard = await showDialog<bool>(
-      context: context,
-      builder: (dialogContext) {
-        return AlertDialog(
-          title: const Text('Discard changes?'),
-          content: const Text(
-            'Your buyer request has not been saved.',
-          ),
-          actions: [
-            TextButton(
-              onPressed: () {
-                Navigator.of(dialogContext).pop(false);
-              },
-              child: const Text('Keep Editing'),
-            ),
-            TextButton(
-              onPressed: () {
-                Navigator.of(dialogContext).pop(true);
-              },
-              child: const Text('Discard Changes'),
-            ),
-          ],
-        );
-      },
+    final discard = await confirmDiscard(
+      context,
+      'Your buyer request has not been saved.',
     );
 
     _confirmingExit = false;
@@ -208,10 +189,7 @@ class _BuyerRequestFormScreenState
     }
   }
 
-  String? _validateAmount(
-    String? value, {
-    bool optional = false,
-  }) {
+  String? _validateAmount(String? value, {bool optional = false}) {
     final text = value?.trim() ?? '';
 
     if (optional && text.isEmpty) {
@@ -235,7 +213,7 @@ class _BuyerRequestFormScreenState
   }
 
   Future<void> _save() async {
-    if (_busy || !_formKey.currentState!.validate()) {
+    if (_busy || !MarketplaceForm.validate(_formKey)) {
       return;
     }
 
@@ -243,9 +221,7 @@ class _BuyerRequestFormScreenState
 
     final owner = context.read<AuthProvider>().currentUser;
 
-    if (owner == null ||
-        !owner.isBuyer ||
-        owner.id != _accountId) {
+    if (owner == null || !owner.isBuyer || owner.id != _accountId) {
       setState(() {
         _saveError = 'Your account session has changed. Please log in again.';
       });
@@ -260,9 +236,7 @@ class _BuyerRequestFormScreenState
     final provider = context.read<BuyerRequestsProvider>();
     final quantity = double.parse(_quantityController.text.trim());
     final budgetText = _budgetController.text.trim();
-    final budget = budgetText.isEmpty
-        ? null
-        : double.parse(budgetText);
+    final budget = budgetText.isEmpty ? null : double.parse(budgetText);
 
     final String? error;
 
@@ -322,7 +296,6 @@ class _BuyerRequestFormScreenState
     required TextEditingController controller,
     required String label,
     String? hint,
-    String? helperText,
     bool numeric = false,
     bool optional = false,
     int maxLines = 1,
@@ -330,33 +303,28 @@ class _BuyerRequestFormScreenState
     return Padding(
       padding: const EdgeInsets.only(bottom: 20),
       child: TextFormField(
+        autovalidateMode: AutovalidateMode.onUserInteraction,
         controller: controller,
         enabled: !_busy,
         maxLines: maxLines,
         keyboardType: numeric
             ? const TextInputType.numberWithOptions(decimal: true)
             : maxLines > 1
-                ? TextInputType.multiline
-                : TextInputType.text,
+            ? TextInputType.multiline
+            : TextInputType.text,
         textCapitalization: numeric
             ? TextCapitalization.none
             : TextCapitalization.sentences,
         textInputAction: maxLines > 1
             ? TextInputAction.newline
             : TextInputAction.next,
-        decoration: InputDecoration(
-          labelText: label,
-          hintText: hint,
-          helperText: helperText,
-          helperMaxLines: 2,
-        ),
+        decoration: InputDecoration(labelText: label, hintText: hint),
         validator: (value) {
           if (numeric) {
             return _validateAmount(value, optional: optional);
           }
 
-          if (!optional &&
-              (value == null || value.trim().isEmpty)) {
+          if (!optional && (value == null || value.trim().isEmpty)) {
             return 'This field is required.';
           }
 
@@ -370,15 +338,14 @@ class _BuyerRequestFormScreenState
   Widget build(BuildContext context) {
     final user = context.watch<AuthProvider>().currentUser;
 
-    final confirmDiscard = _accountId != null &&
+    final confirmDiscard =
+        _accountId != null &&
         context
             .watch<SettingsProvider>()
             .settingsFor(_accountId!)
             .confirmBeforeDiscarding;
 
-    final canEdit = user != null &&
-        user.isBuyer &&
-        user.id == _accountId;
+    final canEdit = user != null && user.isBuyer && user.id == _accountId;
 
     return PopScope(
       canPop: !_busy && (!_dirty || !confirmDiscard),
@@ -410,9 +377,12 @@ class _BuyerRequestFormScreenState
           },
         ),
         body: SafeArea(
-          child: Center(
+          child: Align(
+            alignment: Alignment.topCenter,
             child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 600),
+              constraints: BoxConstraints(
+                maxWidth: WorkspaceColumns.desktop(context) ? 1100 : 600,
+              ),
               child: _loadError != null || !canEdit
                   ? Padding(
                       padding: const EdgeInsets.all(24),
@@ -421,109 +391,102 @@ class _BuyerRequestFormScreenState
                         textAlign: TextAlign.center,
                       ),
                     )
-                  : Form(
-                      key: _formKey,
-                      child: ListView(
-                        keyboardDismissBehavior:
-                            ScrollViewKeyboardDismissBehavior.onDrag,
-                        padding: const EdgeInsets.all(20),
-                        children: [
-                          const Text(
-                            'What fish are you looking for?',
-                            style: TextStyle(
-                              fontSize: 24,
-                              fontWeight: FontWeight.w700,
-                            ),
+                  : MarketplaceForm(
+                      formKey: _formKey,
+                      banner: HarborBanner(
+                        heading: _editing
+                            ? 'Update your request'
+                            : 'What do you need?',
+                        description: _editingClosedRequest
+                            ? 'Saving changes keeps this request closed.'
+                            : 'Share the quantity and your budget so local fishermen can respond.',
+                        symbol: Icons.shopping_basket_outlined,
+                        actions: const [],
+                      ),
+                      firstTitle: 'Fish and budget',
+                      firstIcon: Icons.set_meal_outlined,
+                      first: [
+                        _field(
+                          controller: _fishController,
+                          label: 'Fish wanted',
+                          hint: 'Example: Bangus',
+                        ),
+                        _field(
+                          controller: _quantityController,
+                          label: 'Quantity needed (kg)',
+                          numeric: true,
+                        ),
+                        _field(
+                          controller: _budgetController,
+                          label: 'Budget per kg (₱, optional)',
+                          numeric: true,
+                          optional: true,
+                        ),
+
+                        QuantityEstimate(
+                          label: 'Estimated budget',
+                          emptyHint: _budgetController.text.trim().isEmpty
+                              ? 'Leave the budget blank to discuss pricing with fishermen.'
+                              : 'Enter a valid quantity and budget to see the total.',
+                          quantity:
+                              _validateAmount(_quantityController.text) == null
+                              ? _quantityController.text.trim()
+                              : '',
+                          price: _validateAmount(_budgetController.text) == null
+                              ? _budgetController.text.trim()
+                              : '',
+                        ),
+                      ],
+                      secondTitle: 'Location and pickup',
+                      secondIcon: Icons.location_on_outlined,
+                      second: [
+                        _field(
+                          controller: _cityController,
+                          label: 'City / Municipality',
+                        ),
+                        _field(
+                          controller: _barangayController,
+                          label: 'Barangay',
+                        ),
+                        _field(
+                          controller: _descriptionController,
+                          label: 'Request details',
+                          hint:
+                              'Describe what you need and '
+                              'your pickup availability.',
+                          maxLines: 4,
+                        ),
+                        Text(
+                          'This publishes a request for fishermen '
+                          'to respond to. To purchase fish, place '
+                          'an order through a catch listing.',
+                          style: TextStyle(
+                            color: context.fishColors.textSecondary,
+                            fontSize: 13,
+                            height: 1.5,
                           ),
-                          const SizedBox(height: 10),
-                          const Text(
-                            'Share your needs so local fishermen '
-                            'can respond with their available catch.',
-                            style: TextStyle(
-                              color: AppColors.textSecondary,
-                              height: 1.5,
-                            ),
-                          ),
-                          if (_editingClosedRequest) ...[
-                            const SizedBox(height: 16),
-                            const Text(
-                              'This request is closed. Saving edits '
-                              'will keep it closed until you reopen it.',
+                        ),
+                        if (_saveError != null) ...[
+                          const SizedBox(height: 16),
+                          Semantics(
+                            liveRegion: true,
+                            child: Text(
+                              _saveError!,
                               style: TextStyle(
-                                color: AppColors.warning,
+                                color: context.fishColors.error,
                                 height: 1.5,
                               ),
                             ),
-                          ],
-                          const SizedBox(height: 24),
-                          _field(
-                            controller: _fishController,
-                            label: 'Fish wanted',
-                            hint: 'Example: Bangus',
                           ),
-                          _field(
-                            controller: _quantityController,
-                            label: 'Quantity needed (kg)',
-                            numeric: true,
-                          ),
-                          _field(
-                            controller: _budgetController,
-                            label: 'Budget per kg (₱, optional)',
-                            numeric: true,
-                            optional: true,
-                            helperText:
-                                'Leave empty if you have no set budget.',
-                          ),
-                          _field(
-                            controller: _cityController,
-                            label: 'City / Municipality',
-                          ),
-                          _field(
-                            controller: _barangayController,
-                            label: 'Barangay',
-                          ),
-                          _field(
-                            controller: _descriptionController,
-                            label: 'Request details',
-                            hint: 'Describe what you need and '
-                                'your pickup availability.',
-                            maxLines: 4,
-                          ),
-                          const Text(
-                            'This publishes a request for fishermen '
-                            'to respond to. To purchase fish, place '
-                            'an order through a catch listing.',
-                            style: TextStyle(
-                              color: AppColors.textSecondary,
-                              fontSize: 13,
-                              height: 1.5,
-                            ),
-                          ),
-                          if (_saveError != null) ...[
-                            const SizedBox(height: 16),
-                            Semantics(
-                              liveRegion: true,
-                              child: Text(
-                                _saveError!,
-                                style: const TextStyle(
-                                  color: AppColors.error,
-                                  height: 1.5,
-                                ),
-                              ),
-                            ),
-                          ],
-                          const SizedBox(height: 24),
-                          ElevatedButton(
-                            onPressed: _busy ? null : _save,
-                            child: Text(
-                              _editing
-                                  ? 'Save Changes'
-                                  : 'Publish Request',
-                            ),
-                          ),
-                          const SizedBox(height: 20),
                         ],
-                      ),
+                        const SizedBox(height: 24),
+                        ElevatedButton(
+                          onPressed: _busy ? null : _save,
+                          child: Text(
+                            _editing ? 'Save Changes' : 'Publish Request',
+                          ),
+                        ),
+                      ],
                     ),
             ),
           ),
