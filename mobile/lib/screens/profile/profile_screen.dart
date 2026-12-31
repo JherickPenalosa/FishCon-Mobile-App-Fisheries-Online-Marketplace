@@ -1,3 +1,11 @@
+import 'change_password_screen.dart';
+import '../../widgets/confirm_action.dart';
+import '../../widgets/record_card.dart';
+import '../../models/catch_listing.dart';
+import '../../widgets/activity_strip.dart';
+import '../../widgets/harbor_banner.dart';
+import '../../widgets/workspace_columns.dart';
+
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -11,15 +19,22 @@ import '../../providers/orders_provider.dart';
 import '../../widgets/catch_photo.dart';
 import '../../widgets/fishcon_app_bar.dart';
 
+class ProfileActions {
+  const ProfileActions(this.builder);
+  final WidgetBuilder builder;
+}
+
 class ProfileScreen extends StatelessWidget {
   const ProfileScreen({
     super.key,
     required this.onEditProfile,
     this.onBuyerRequestsPressed,
+    this.onRecordSelected,
   });
 
   final VoidCallback onEditProfile;
   final VoidCallback? onBuyerRequestsPressed;
+  final ValueChanged<CatchListing>? onRecordSelected;
 
   Future<void> _confirmLogout(BuildContext context) async {
     final userId = context.read<AuthProvider>().currentUser?.id;
@@ -28,30 +43,12 @@ class ProfileScreen extends StatelessWidget {
       return;
     }
 
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (dialogContext) {
-        return AlertDialog(
-          title: const Text('Log out?'),
-          content: const Text(
-            'You can log back in using your contact number and password.',
-          ),
-          actions: [
-            TextButton(
-              onPressed: () {
-                Navigator.of(dialogContext).pop(false);
-              },
-              child: const Text('Cancel'),
-            ),
-            TextButton(
-              onPressed: () {
-                Navigator.of(dialogContext).pop(true);
-              },
-              child: const Text('Log Out'),
-            ),
-          ],
-        );
-      },
+    final confirmed = await confirmAction(
+      context,
+      title: 'Log out?',
+      message: 'You can log back in using your contact number and password.',
+      action: 'Log Out',
+      icon: Icons.logout,
     );
 
     if (!context.mounted || confirmed != true) {
@@ -65,7 +62,8 @@ class ProfileScreen extends StatelessWidget {
     }
   }
 
-  Widget _detail({
+  Widget _detail(
+    BuildContext context, {
     required String label,
     required String value,
   }) {
@@ -76,16 +74,16 @@ class ProfileScreen extends StatelessWidget {
         children: [
           Text(
             label,
-            style: const TextStyle(
-              color: AppColors.textSecondary,
+            style: TextStyle(
+              color: context.fishColors.textSecondary,
               fontSize: 13,
             ),
           ),
           const SizedBox(height: 6),
           Text(
             value.trim().isEmpty ? 'Not added' : value,
-            style: const TextStyle(
-              color: AppColors.textPrimary,
+            style: TextStyle(
+              color: context.fishColors.textPrimary,
               fontSize: 16,
               height: 1.5,
             ),
@@ -95,140 +93,58 @@ class ProfileScreen extends StatelessWidget {
     );
   }
 
-  Widget _section({
+  Widget _section(
+    BuildContext context, {
     required String title,
     required List<Widget> children,
   }) {
-    return Padding(
-      padding: const EdgeInsets.only(top: 24),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Text(
-            title,
-            style: const TextStyle(
-              color: AppColors.primary,
-              fontSize: 16,
-              fontWeight: FontWeight.w600,
-            ),
-          ),
-          const SizedBox(height: 12),
-          Container(
-            padding: const EdgeInsets.fromLTRB(20, 20, 20, 4),
-            decoration: BoxDecoration(
-              color: AppColors.surface,
-              borderRadius: BorderRadius.circular(16),
-              border: Border.all(
-                color: AppColors.border,
-              ),
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: children,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _stat({
-    required String label,
-    required int count,
-  }) {
+    final c = context.fishColors;
     return Container(
-      padding: const EdgeInsets.all(16),
+      margin: const EdgeInsets.only(top: 20),
+      padding: const EdgeInsets.fromLTRB(20, 18, 20, 6),
       decoration: BoxDecoration(
-        color: AppColors.surface,
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(
-          color: AppColors.border,
-        ),
+        color: c.light ? Colors.white : const Color(0xff11293b),
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: c.light ? c.border : const Color(0xff29475b)),
       ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            '$count',
-            style: const TextStyle(
-              color: AppColors.primary,
-              fontSize: 28,
-              fontWeight: FontWeight.w700,
-            ),
-          ),
-          const SizedBox(height: 6),
-          Text(
-            label,
-            style: const TextStyle(
-              color: AppColors.textSecondary,
-              fontSize: 13,
-              height: 1.4,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _activitySummary(Map<String, int> statistics) {
-    return Padding(
-      padding: const EdgeInsets.only(top: 24),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          const Text(
-            'Activity Summary',
-            style: TextStyle(
-              color: AppColors.primary,
-              fontSize: 16,
-              fontWeight: FontWeight.w600,
-            ),
+          Row(
+            children: [
+              Icon(
+                title == 'Contact Information'
+                    ? Icons.contact_mail_outlined
+                    : Icons.anchor_rounded,
+                color: c.primary,
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text(
+                  title,
+                  style: const TextStyle(
+                    fontWeight: FontWeight.w700,
+                    fontSize: 18,
+                  ),
+                ),
+              ),
+            ],
           ),
-          const SizedBox(height: 12),
-          LayoutBuilder(
-            builder: (context, constraints) {
-              final largeText =
-                  MediaQuery.textScalerOf(context).scale(14) > 22;
-
-              final columns =
-                  constraints.maxWidth < 300 || largeText ? 1 : 2;
-
-              const spacing = 12.0;
-              final width =
-                  (constraints.maxWidth - spacing * (columns - 1)) /
-                      columns;
-
-              return Wrap(
-                spacing: spacing,
-                runSpacing: spacing,
-                children: [
-                  for (final entry in statistics.entries)
-                    SizedBox(
-                      width: width,
-                      child: _stat(
-                        label: entry.key,
-                        count: entry.value,
-                      ),
-                    ),
-                ],
-              );
-            },
-          ),
+          Divider(height: 30, color: c.divider),
+          ...children,
         ],
       ),
     );
   }
 
-  Widget _buyerRequestsShortcut() {
+  Widget _buyerRequestsShortcut(BuildContext context) {
     return Padding(
       padding: const EdgeInsets.only(top: 24),
       child: Material(
-        color: AppColors.surface,
+        color: context.fishColors.surface,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(16),
-          side: const BorderSide(
-            color: AppColors.border,
-          ),
+          side: BorderSide(color: context.fishColors.border),
         ),
         clipBehavior: Clip.antiAlias,
         child: ListTile(
@@ -238,23 +154,21 @@ class ProfileScreen extends StatelessWidget {
           ),
           title: const Text(
             'My Buyer Requests',
-            style: TextStyle(
-              fontWeight: FontWeight.w600,
-            ),
+            style: TextStyle(fontWeight: FontWeight.w600),
           ),
-          subtitle: const Padding(
+          subtitle: Padding(
             padding: EdgeInsets.only(top: 6),
             child: Text(
               'Post what you need and view replies from fishermen.',
               style: TextStyle(
-                color: AppColors.textSecondary,
+                color: context.fishColors.textSecondary,
                 height: 1.5,
               ),
             ),
           ),
-          trailing: const Icon(
+          trailing: Icon(
             Icons.chevron_right,
-            color: AppColors.primary,
+            color: context.fishColors.primary,
           ),
           onTap: onBuyerRequestsPressed,
         ),
@@ -284,15 +198,18 @@ class ProfileScreen extends StatelessWidget {
 
     final Map<String, int> statistics;
 
+    final listings = user.isFisherman
+        ? catches.listingsFor(user.id)
+        : const <CatchListing>[];
     if (user.isFisherman) {
-      final listings = catches.listingsFor(user.id);
-
       statistics = {
         'Catch posts': listings.length,
-        'Available listings':
-            listings.where((listing) => listing.canOrder).length,
-        'Pending order requests':
-            accountOrders.where((order) => order.isPending).length,
+        'Available listings': listings
+            .where((listing) => listing.canOrder)
+            .length,
+        'Pending order requests': accountOrders
+            .where((order) => order.isPending)
+            .length,
         'Completed orders': completedOrders,
       };
     } else {
@@ -300,13 +217,48 @@ class ProfileScreen extends StatelessWidget {
 
       statistics = {
         'Buyer requests': buyerRequests.length,
-        'Open requests':
-            buyerRequests.where((request) => request.isOpen).length,
+        'Open requests': buyerRequests
+            .where((request) => request.isOpen)
+            .length,
         'Orders placed': accountOrders.length,
         'Completed orders': completedOrders,
       };
     }
 
+    final desktop = WorkspaceColumns.desktop(context);
+    final avatar = user.photoPath.trim().isEmpty
+        ? CircleAvatar(
+            radius: desktop ? 44 : 28,
+            backgroundColor: context.fishColors.selectedBackground,
+            foregroundColor: context.fishColors.primary,
+            child: Text(
+              user.initials,
+              style: const TextStyle(fontSize: 28, fontWeight: FontWeight.w700),
+            ),
+          )
+        : ClipOval(
+            child: SizedBox(
+              width: desktop ? 88 : 56,
+              height: desktop ? 88 : 56,
+              child: CatchPhoto(
+                path: user.photoPath,
+                semanticLabel: '${user.fullName} profile photo',
+              ),
+            ),
+          );
+    final icons = user.isFisherman
+        ? const [
+            Icons.inventory_2_outlined,
+            Icons.set_meal_outlined,
+            Icons.pending_actions,
+            Icons.task_alt,
+          ]
+        : const [
+            Icons.campaign_outlined,
+            Icons.access_time,
+            Icons.shopping_bag_outlined,
+            Icons.task_alt,
+          ];
     return Scaffold(
       appBar: FishConAppBar(
         title: 'My Profile',
@@ -320,115 +272,139 @@ class ProfileScreen extends StatelessWidget {
       body: SafeArea(
         child: Center(
           child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 600),
+            constraints: BoxConstraints(maxWidth: desktop ? 1180 : 600),
             child: ListView(
               padding: const EdgeInsets.all(20),
               children: [
-                const SizedBox(height: 8),
-                Center(
-                  child: user.photoPath.trim().isEmpty
-                      ? CircleAvatar(
-                          radius: 44,
-                          backgroundColor:
-                              AppColors.selectedBackground,
-                          foregroundColor: AppColors.primary,
-                          child: Text(
-                            user.initials,
-                            style: const TextStyle(
-                              fontSize: 28,
-                              fontWeight: FontWeight.w700,
-                            ),
-                          ),
-                        )
-                      : ClipOval(
-                          child: SizedBox(
-                            width: 88,
-                            height: 88,
-                            child: CatchPhoto(
-                              path: user.photoPath,
-                              semanticLabel:
-                                  '${user.fullName} profile photo',
-                            ),
+                HarborBanner(
+                  heading: user.fullName,
+                  description: [
+                    user.role.label,
+                    user.locationLabel,
+                  ].where((item) => item.isNotEmpty).join('  |  '),
+                  symbol: Icons.person_outline_rounded,
+                  leading: avatar,
+                  actions: [
+                    FilledButton.icon(
+                      onPressed: onEditProfile,
+                      icon: const Icon(Icons.edit_outlined, size: 18),
+                      label: const Text('Edit Profile'),
+                    ),
+                    if (context.watch<ProfileActions?>() case final actions?)
+                      actions.builder(context)
+                    else
+                      OutlinedButton.icon(
+                        onPressed: () => Navigator.of(context).push<void>(
+                          MaterialPageRoute(
+                            builder: (_) =>
+                                ChangePasswordScreen(accountId: user.id),
                           ),
                         ),
+                        icon: const Icon(Icons.lock_outline, size: 18),
+                        label: const Text('Change Password'),
+                      ),
+                  ],
                 ),
-                const SizedBox(height: 18),
-                Text(
-                  user.fullName,
-                  textAlign: TextAlign.center,
-                  style: const TextStyle(
-                    fontSize: 25,
-                    fontWeight: FontWeight.w700,
-                    height: 1.3,
+                const Text(
+                  'Activity Summary',
+                  style: TextStyle(fontSize: 19, fontWeight: FontWeight.w700),
+                ),
+                const SizedBox(height: 12),
+                ActivityStrip([
+                  for (final (i, entry) in statistics.entries.indexed)
+                    (icons[i], entry.key, entry.value.toString()),
+                ]),
+                if (user.isFisherman) ...[
+                  const SizedBox(height: 18),
+                  Wrap(
+                    alignment: WrapAlignment.spaceBetween,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: [
+                      const Text(
+                        'Recent Records',
+                        style: TextStyle(
+                          fontSize: 19,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                      TextButton.icon(
+                        onPressed: () => AccountShell.selectTab(context, 1),
+                        icon: const Icon(Icons.arrow_forward, size: 18),
+                        iconAlignment: IconAlignment.end,
+                        label: const Text('View in My Records'),
+                      ),
+                    ],
                   ),
-                ),
-                const SizedBox(height: 8),
-                Text(
-                  user.role.label,
-                  textAlign: TextAlign.center,
-                  style: const TextStyle(
-                    color: AppColors.primary,
-                    fontSize: 16,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-                const SizedBox(height: 8),
-                Text(
-                  user.locationLabel,
-                  textAlign: TextAlign.center,
-                  style: const TextStyle(
-                    color: AppColors.textSecondary,
-                    height: 1.5,
-                  ),
-                ),
-                const SizedBox(height: 24),
-                ElevatedButton(
-                  onPressed: onEditProfile,
-                  child: const Text('Edit Profile'),
-                ),
-                if (user.isBuyer &&
-                    onBuyerRequestsPressed != null)
-                  _buyerRequestsShortcut(),
-                _section(
-                  title: 'Contact Information',
-                  children: [
-                    _detail(
-                      label: 'Contact number',
-                      value: user.contactNumber,
+                  const SizedBox(height: 8),
+                  if (listings.isEmpty)
+                    const Text(
+                      'Your recent catches will appear here after you publish a listing.',
+                    )
+                  else
+                    WorkspaceColumns(
+                      allowThree: true,
+                      children: [
+                        for (final listing in listings.take(3))
+                          RecordCard(
+                            key: ValueKey(listing.id),
+                            listing: listing,
+                            onTap: () => onRecordSelected != null
+                                ? onRecordSelected!(listing)
+                                : AccountShell.selectTab(context, 1),
+                          ),
+                      ],
                     ),
-                    _detail(
-                      label: 'Email',
-                      value: user.email,
+                ],
+
+                WorkspaceColumns(
+                  children: [
+                    _section(
+                      context,
+                      title: 'Contact Information',
+                      children: [
+                        _detail(
+                          context,
+                          label: 'Contact number',
+                          value: user.contactNumber,
+                        ),
+                        _detail(context, label: 'Email', value: user.email),
+                      ],
+                    ),
+                    _section(
+                      context,
+                      title: user.isFisherman
+                          ? 'Fishing / Pickup Details'
+                          : 'Buyer Details',
+                      children: [
+                        if (user.isFisherman)
+                          _detail(
+                            context,
+                            label: 'Usual pickup / landing location',
+                            value: user.usualPickupLocation,
+                          ),
+                        if (user.isBuyer)
+                          _detail(
+                            context,
+                            label: 'Business name',
+                            value: user.businessName,
+                          ),
+                        _detail(
+                          context,
+                          label: 'Introduction',
+                          value: user.introduction,
+                        ),
+                      ],
                     ),
                   ],
                 ),
-                _section(
-                  title: user.isFisherman
-                      ? 'Fishing / Pickup Details'
-                      : 'Buyer Details',
-                  children: [
-                    if (user.isFisherman)
-                      _detail(
-                        label: 'Usual pickup / landing location',
-                        value: user.usualPickupLocation,
-                      ),
-                    if (user.isBuyer)
-                      _detail(
-                        label: 'Business name',
-                        value: user.businessName,
-                      ),
-                    _detail(
-                      label: 'Introduction',
-                      value: user.introduction,
-                    ),
-                  ],
-                ),
-                _activitySummary(statistics),
+                if (user.isBuyer && onBuyerRequestsPressed != null)
+                  _buyerRequestsShortcut(context),
                 const SizedBox(height: 28),
-                OutlinedButton(
-                  onPressed: () => _confirmLogout(context),
-                  child: const Text('Log Out'),
-                ),
+                if (!desktop)
+                  OutlinedButton(
+                    onPressed: () => _confirmLogout(context),
+                    child: const Text('Log Out'),
+                  ),
                 const SizedBox(height: 20),
               ],
             ),
