@@ -26,8 +26,7 @@ class InAppNotificationListener extends StatefulWidget {
       _InAppNotificationListenerState();
 }
 
-class _InAppNotificationListenerState
-    extends State<InAppNotificationListener> {
+class _InAppNotificationListenerState extends State<InAppNotificationListener> {
   final Set<String> _knownIds = {};
   final List<AppNotification> _queue = [];
 
@@ -50,14 +49,11 @@ class _InAppNotificationListenerState
   bool _bannerEnabled(AppNotification notification) {
     final accountId = _accountId;
 
-    if (accountId == null ||
-        notification.recipientId != accountId) {
+    if (accountId == null || notification.recipientId != accountId) {
       return false;
     }
 
-    final settings = context
-        .read<SettingsProvider>()
-        .settingsFor(accountId);
+    final settings = context.read<SettingsProvider>().settingsFor(accountId);
 
     // Transaction alerts remain enabled.
     if (notification.isOrderUpdate) {
@@ -65,12 +61,10 @@ class _InAppNotificationListenerState
     }
 
     return switch (notification.type) {
-      NotificationType.privateMessage =>
-        settings.messageAlertsEnabled,
+      NotificationType.privateMessage => settings.messageAlertsEnabled,
 
       NotificationType.catchQuestion ||
-      NotificationType.commentReply =>
-        settings.replyAlertsEnabled,
+      NotificationType.commentReply => settings.replyAlertsEnabled,
 
       // Local catch alerts are enabled in this prototype.
       // The SMS preview is a demo and does not send a real message.
@@ -97,8 +91,7 @@ class _InAppNotificationListenerState
   }
 
   void _checkNotifications() {
-    final accountId =
-        context.read<AuthProvider>().currentUser?.id;
+    final accountId = context.read<AuthProvider>().currentUser?.id;
 
     final provider = context.read<NotificationsProvider>();
 
@@ -133,17 +126,14 @@ class _InAppNotificationListenerState
     final notifications = provider.notificationsFor(accountId);
 
     final byId = <String, AppNotification>{
-      for (final notification in notifications)
-        notification.id: notification,
+      for (final notification in notifications) notification.id: notification,
     };
 
     // Process newly received alerts in chronological order.
     for (final notification in notifications.reversed) {
       final isNew = _knownIds.add(notification.id);
 
-      if (isNew &&
-          notification.isUnread &&
-          _bannerEnabled(notification)) {
+      if (isNew && notification.isUnread && _bannerEnabled(notification)) {
         _queue.add(notification);
       }
     }
@@ -152,9 +142,7 @@ class _InAppNotificationListenerState
     _queue.removeWhere((notification) {
       final current = byId[notification.id];
 
-      return current == null ||
-          current.isRead ||
-          !_bannerEnabled(current);
+      return current == null || current.isRead || !_bannerEnabled(current);
     });
 
     bool activeChanged = false;
@@ -164,9 +152,7 @@ class _InAppNotificationListenerState
     if (active != null) {
       final current = byId[active.id];
 
-      if (current == null ||
-          current.isRead ||
-          !_bannerEnabled(current)) {
+      if (current == null || current.isRead || !_bannerEnabled(current)) {
         _dismissTimer?.cancel();
         _dismissTimer = null;
         _activeNotification = null;
@@ -206,37 +192,32 @@ class _InAppNotificationListenerState
   void _openNotification(AppNotification notification) {
     final currentUser = context.read<AuthProvider>().currentUser;
 
-    if (currentUser == null ||
-        currentUser.id != notification.recipientId) {
+    if (currentUser == null || currentUser.id != notification.recipientId) {
       _dismissBanner();
       return;
     }
 
     context.read<NotificationsProvider>().setReadStatus(
-          userId: currentUser.id,
-          notificationId: notification.id,
-          isRead: true,
-        );
+      userId: currentUser.id,
+      notificationId: notification.id,
+      isRead: true,
+    );
 
     _dismissBanner();
 
-    widget.onNotificationSelected(
-      notification.copyWith(isRead: true),
-    );
+    widget.onNotificationSelected(notification.copyWith(isRead: true));
   }
 
   Widget _banner(AppNotification notification) {
     return Semantics(
       liveRegion: true,
       child: Material(
-        color: AppColors.surfaceElevated,
+        color: context.fishColors.surfaceElevated,
         elevation: 8,
         shadowColor: Colors.black54,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(14),
-          side: const BorderSide(
-            color: AppColors.primary,
-          ),
+          side: BorderSide(color: context.fishColors.primary),
         ),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
@@ -255,8 +236,8 @@ class _InAppNotificationListenerState
                         notification.title,
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          color: AppColors.textPrimary,
+                        style: TextStyle(
+                          color: context.fishColors.textPrimary,
                           fontSize: 15,
                           fontWeight: FontWeight.w700,
                         ),
@@ -266,8 +247,8 @@ class _InAppNotificationListenerState
                         notification.message,
                         maxLines: 3,
                         overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          color: AppColors.textSecondary,
+                        style: TextStyle(
+                          color: context.fishColors.textSecondary,
                           fontSize: 13,
                           height: 1.5,
                         ),
@@ -275,10 +256,10 @@ class _InAppNotificationListenerState
                       if (notification.isNewCatchAlert &&
                           notification.hasSmsPreview) ...[
                         const SizedBox(height: 8),
-                        const Text(
+                        Text(
                           'SMS preview available in Notifications (Demo).',
                           style: TextStyle(
-                            color: AppColors.primary,
+                            color: context.fishColors.primary,
                             fontSize: 12,
                             height: 1.4,
                           ),
@@ -290,7 +271,7 @@ class _InAppNotificationListenerState
                 IconButton(
                   tooltip: 'Dismiss notification banner',
                   onPressed: _dismissBanner,
-                  color: AppColors.textSecondary,
+                  color: context.fishColors.textSecondary,
                   icon: const Icon(Icons.close, size: 20),
                 ),
               ],
@@ -303,8 +284,7 @@ class _InAppNotificationListenerState
 
   @override
   Widget build(BuildContext context) {
-    final accountId =
-        context.watch<AuthProvider>().currentUser?.id;
+    final accountId = context.watch<AuthProvider>().currentUser?.id;
 
     context.watch<NotificationsProvider>();
     context.watch<SettingsProvider>();
@@ -314,9 +294,8 @@ class _InAppNotificationListenerState
     final active = _activeNotification;
 
     // Prevent the previous account's banner appearing during a switch.
-    final showBanner = active != null &&
-        accountId != null &&
-        active.recipientId == accountId;
+    final showBanner =
+        active != null && accountId != null && active.recipientId == accountId;
 
     return Stack(
       fit: StackFit.expand,

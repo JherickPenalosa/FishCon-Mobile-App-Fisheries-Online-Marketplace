@@ -1,3 +1,8 @@
+import '../../widgets/harbor_banner.dart';
+import '../../app/account_shell.dart';
+import '../../widgets/workspace_empty_state.dart';
+import '../../widgets/workspace_columns.dart';
+
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -20,11 +25,17 @@ class NotificationsScreen extends StatefulWidget {
   final VoidCallback? onBackPressed;
 
   @override
-  State<NotificationsScreen> createState() =>
-      _NotificationsScreenState();
+  State<NotificationsScreen> createState() => _NotificationsScreenState();
 }
 
 class _NotificationsScreenState extends State<NotificationsScreen> {
+  NotificationDestination? _topic;
+  static const topics = {
+    NotificationDestination.order: 'Orders',
+    NotificationDestination.conversation: 'Messages',
+    NotificationDestination.catchListing: 'Catches',
+    NotificationDestination.buyerRequest: 'Buyer requests',
+  };
   bool _unreadOnly = false;
   bool _clearedAll = false;
 
@@ -70,19 +81,14 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
     };
   }
 
-  void _openNotification(
-    String userId,
-    AppNotification notification,
-  ) {
+  void _openNotification(String userId, AppNotification notification) {
     context.read<NotificationsProvider>().setReadStatus(
-          userId: userId,
-          notificationId: notification.id,
-          isRead: true,
-        );
-
-    widget.onNotificationSelected(
-      notification.copyWith(isRead: true),
+      userId: userId,
+      notificationId: notification.id,
+      isRead: true,
     );
+
+    widget.onNotificationSelected(notification.copyWith(isRead: true));
   }
 
   Future<void> _showSmsPreview(
@@ -95,10 +101,10 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
     }
 
     context.read<NotificationsProvider>().setReadStatus(
-          userId: userId,
-          notificationId: notification.id,
-          isRead: true,
-        );
+      userId: userId,
+      notificationId: notification.id,
+      isRead: true,
+    );
 
     final viewCatch = await showDialog<bool>(
       context: context,
@@ -112,15 +118,13 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
               children: [
                 Text(
                   'To: ${notification.maskedSmsRecipient}',
-                  style: const TextStyle(
-                    fontWeight: FontWeight.w600,
-                  ),
+                  style: const TextStyle(fontWeight: FontWeight.w600),
                 ),
                 const SizedBox(height: 8),
-                const Text(
+                Text(
                   'Simulated — no SMS sent.',
                   style: TextStyle(
-                    color: AppColors.primary,
+                    color: context.fishColors.primary,
                     fontWeight: FontWeight.w600,
                   ),
                 ),
@@ -129,11 +133,9 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                   width: double.infinity,
                   padding: const EdgeInsets.all(16),
                   decoration: BoxDecoration(
-                    color: AppColors.background,
+                    color: context.fishColors.background,
                     borderRadius: BorderRadius.circular(12),
-                    border: Border.all(
-                      color: AppColors.border,
-                    ),
+                    border: Border.all(color: context.fishColors.border),
                   ),
                   child: SelectableText(
                     notification.simulatedSmsMessage ?? '',
@@ -141,13 +143,13 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                   ),
                 ),
                 const SizedBox(height: 12),
-                const Text(
+                Text(
                   'This preview shows the catch details when the alert '
                   'was created. Open the catch to check its current '
                   'price and availability. A reservation requires '
                   'the fisherman’s confirmation.',
                   style: TextStyle(
-                    color: AppColors.textSecondary,
+                    color: context.fishColors.textSecondary,
                     fontSize: 13,
                     height: 1.5,
                   ),
@@ -184,10 +186,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
     _openNotification(userId, notification);
   }
 
-  void _deleteNotification(
-    String userId,
-    AppNotification notification,
-  ) {
+  void _deleteNotification(String userId, AppNotification notification) {
     final provider = context.read<NotificationsProvider>();
 
     final removed = provider.deleteNotification(
@@ -213,10 +212,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
               return;
             }
 
-            provider.restoreNotification(
-              userId: userId,
-              notification: removed,
-            );
+            provider.restoreNotification(userId: userId, notification: removed);
           },
         ),
       ),
@@ -271,23 +267,20 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
     });
   }
 
-  Widget _notificationCard(
-    String userId,
-    AppNotification notification,
-  ) {
+  Widget _notificationCard(String userId, AppNotification notification) {
     return Padding(
       key: ValueKey(notification.id),
       padding: const EdgeInsets.only(bottom: 12),
       child: Material(
         color: notification.isUnread
-            ? AppColors.selectedBackground
-            : AppColors.surface,
+            ? context.fishColors.selectedBackground
+            : context.fishColors.surface,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(14),
           side: BorderSide(
             color: notification.isUnread
-                ? AppColors.primary
-                : AppColors.border,
+                ? context.fishColors.primary
+                : context.fishColors.border,
           ),
         ),
         clipBehavior: Clip.antiAlias,
@@ -302,7 +295,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                   padding: const EdgeInsets.only(top: 4),
                   child: Icon(
                     _eventIcon(notification.type),
-                    color: AppColors.primary,
+                    color: context.fishColors.primary,
                     size: 22,
                   ),
                 ),
@@ -324,8 +317,8 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                       const SizedBox(height: 6),
                       Text(
                         notification.message,
-                        style: const TextStyle(
-                          color: AppColors.textSecondary,
+                        style: TextStyle(
+                          color: context.fishColors.textSecondary,
                           fontSize: 14,
                           height: 1.5,
                         ),
@@ -343,8 +336,8 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                       Text(
                         '${_timeLabel(notification.createdAt)}'
                         '${notification.isUnread ? ' · Unread' : ''}',
-                        style: const TextStyle(
-                          color: AppColors.textMuted,
+                        style: TextStyle(
+                          color: context.fishColors.textMuted,
                           fontSize: 12,
                         ),
                       ),
@@ -355,13 +348,11 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                   tooltip: 'Notification options',
                   onSelected: (action) {
                     if (action == 'read') {
-                      context
-                          .read<NotificationsProvider>()
-                          .setReadStatus(
-                            userId: userId,
-                            notificationId: notification.id,
-                            isRead: !notification.isRead,
-                          );
+                      context.read<NotificationsProvider>().setReadStatus(
+                        userId: userId,
+                        notificationId: notification.id,
+                        isRead: !notification.isRead,
+                      );
                     } else if (action == 'delete') {
                       _deleteNotification(userId, notification);
                     }
@@ -370,15 +361,10 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                     PopupMenuItem(
                       value: 'read',
                       child: Text(
-                        notification.isRead
-                            ? 'Mark as unread'
-                            : 'Mark as read',
+                        notification.isRead ? 'Mark as unread' : 'Mark as read',
                       ),
                     ),
-                    const PopupMenuItem(
-                      value: 'delete',
-                      child: Text('Delete'),
-                    ),
+                    const PopupMenuItem(value: 'delete', child: Text('Delete')),
                   ],
                 ),
               ],
@@ -389,35 +375,29 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
     );
   }
 
-  Widget _emptyState({
-    required String title,
-    required String message,
-  }) {
+  Widget _emptyState({required String title, required String message}) {
     return Padding(
       padding: const EdgeInsets.all(32),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          const Icon(
+          Icon(
             Icons.notifications_none,
-            color: AppColors.textMuted,
+            color: context.fishColors.textMuted,
             size: 48,
           ),
           const SizedBox(height: 20),
           Text(
             title,
             textAlign: TextAlign.center,
-            style: const TextStyle(
-              fontSize: 21,
-              fontWeight: FontWeight.w600,
-            ),
+            style: const TextStyle(fontSize: 21, fontWeight: FontWeight.w600),
           ),
           const SizedBox(height: 10),
           Text(
             message,
             textAlign: TextAlign.center,
-            style: const TextStyle(
-              color: AppColors.textSecondary,
+            style: TextStyle(
+              color: context.fishColors.textSecondary,
               height: 1.5,
             ),
           ),
@@ -436,19 +416,35 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
 
     final provider = context.watch<NotificationsProvider>();
     final allNotifications = provider.notificationsFor(userId);
-    final visibleNotifications = provider.notificationsFor(
-      userId,
-      unreadOnly: _unreadOnly,
-    );
+    final desktop = WorkspaceColumns.desktop(context);
+    final visibleNotifications = provider
+        .notificationsFor(userId, unreadOnly: _unreadOnly)
+        .where((item) => _topic == null || item.destination == _topic);
     final unreadCount = provider.unreadCountFor(userId);
 
+    final banner = HarborBanner(
+      heading: 'Marketplace updates',
+      description: 'Follow local catches, orders and replies in one place.',
+      symbol: Icons.notifications_active_rounded,
+      actions: [
+        FilledButton.icon(
+          onPressed: widget.onSettingsPressed,
+          icon: const Icon(Icons.tune, size: 18),
+          label: const Text('Manage alerts'),
+        ),
+        if (unreadCount > 0)
+          OutlinedButton.icon(
+            onPressed: () => provider.markAllAsRead(userId),
+            icon: const Icon(Icons.done_all, size: 18),
+            label: const Text('Mark all as read'),
+          ),
+      ],
+    );
     final items = <Widget>[];
     String? previousGroup;
 
     for (final notification in visibleNotifications) {
-      final group = _isToday(notification.createdAt)
-          ? 'Today'
-          : 'Earlier';
+      final group = _isToday(notification.createdAt) ? 'Today' : 'Earlier';
 
       if (group != previousGroup) {
         items.add(
@@ -456,8 +452,8 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
             padding: const EdgeInsets.only(top: 12, bottom: 12),
             child: Text(
               group,
-              style: const TextStyle(
-                color: AppColors.textSecondary,
+              style: TextStyle(
+                color: context.fishColors.textSecondary,
                 fontWeight: FontWeight.w600,
               ),
             ),
@@ -482,26 +478,38 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
       body: SafeArea(
         child: Center(
           child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 600),
+            constraints: BoxConstraints(maxWidth: desktop ? 1180 : 600),
             child: allNotifications.isEmpty
-                ? Center(
-                    child: _emptyState(
-                      title: _clearedAll
-                          ? 'You’re all caught up'
-                          : 'No notifications yet',
-                      message: _clearedAll
-                          ? 'You have no notifications to display.'
-                          : 'Local catch alerts, order updates, messages, '
-                              'and replies will appear here.',
-                    ),
+                ? ListView(
+                    padding: const EdgeInsets.all(20),
+                    children: [
+                      banner,
+                      WorkspaceEmptyState(
+                        icon: Icons.notifications_none_rounded,
+                        title: _clearedAll
+                            ? 'All caught up'
+                            : 'No notifications yet',
+                        message: 'New alerts will appear when there is activity in your market.',
+                        action: 'Browse catches',
+                        onPressed: () => AccountShell.selectTab(context, 0),
+                      ),
+                    ],
                   )
                 : ListView(
                     padding: const EdgeInsets.all(20),
                     children: [
-                      Row(
+                      banner,
+                      Wrap(
+                        spacing: 10,
+                        runSpacing: 8,
+                        crossAxisAlignment: WrapCrossAlignment.center,
                         children: [
                           ChoiceChip(
-                            label: const Text('All'),
+                            label: Text(
+                              desktop
+                                  ? 'All (${allNotifications.length})'
+                                  : 'All',
+                            ),
                             selected: !_unreadOnly,
                             onSelected: (_) {
                               setState(() {
@@ -509,7 +517,6 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                               });
                             },
                           ),
-                          const SizedBox(width: 10),
                           ChoiceChip(
                             label: Text('Unread ($unreadCount)'),
                             selected: _unreadOnly,
@@ -519,22 +526,15 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                               });
                             },
                           ),
-                          const Spacer(),
+
                           PopupMenuButton<String>(
                             tooltip: 'Manage notifications',
                             onSelected: (action) {
-                              if (action == 'readAll') {
-                                provider.markAllAsRead(userId);
-                              } else if (action == 'clearAll') {
+                              if (action == 'clearAll') {
                                 _confirmClearAll(userId);
                               }
                             },
                             itemBuilder: (_) => [
-                              PopupMenuItem(
-                                value: 'readAll',
-                                enabled: unreadCount > 0,
-                                child: const Text('Mark all as read'),
-                              ),
                               const PopupMenuItem(
                                 value: 'clearAll',
                                 child: Text('Clear all'),
@@ -543,11 +543,44 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                           ),
                         ],
                       ),
+                      ...[
+                        const SizedBox(height: 12),
+                        Wrap(
+                          spacing: 8,
+                          runSpacing: 8,
+                          children: [
+                            for (final entry in topics.entries)
+                              FilterChip(
+                                avatar: desktop
+                                    ? Text(
+                                        allNotifications
+                                            .where(
+                                              (n) =>
+                                                  n.destination == entry.key &&
+                                                  (!_unreadOnly || !n.isRead),
+                                            )
+                                            .length
+                                            .toString(),
+                                      )
+                                    : null,
+                                label: Text(entry.value),
+                                selected: _topic == entry.key,
+                                onSelected: (selected) => setState(
+                                  () => _topic = selected ? entry.key : null,
+                                ),
+                              ),
+                          ],
+                        ),
+                      ],
                       if (visibleNotifications.isEmpty)
                         _emptyState(
-                          title: 'No unread notifications',
-                          message: 'Select All to view your '
-                              'previous notifications.',
+                          title: _topic == null
+                              ? 'No unread notifications'
+                              : 'No matching notifications',
+                          message: _topic != null
+                              ? 'Clear the selected topic or change the read filter.'
+                              : 'Select All to view your '
+                                    'previous notifications.',
                         )
                       else
                         ...items,
