@@ -110,8 +110,9 @@ class _LandingScreenState extends State<LandingScreen> {
       return;
     }
 
-    final heroTop =
-        heroBox.localToGlobal(Offset.zero, ancestor: viewportBox).dy;
+    final heroTop = heroBox
+        .localToGlobal(Offset.zero, ancestor: viewportBox)
+        .dy;
     final heroBottom = heroTop + heroBox.size.height;
     final visible = heroTop < viewportBox.size.height && heroBottom > 0;
 
@@ -263,9 +264,8 @@ class _LandingScreenState extends State<LandingScreen> {
     if (!mounted || shouldLogout != true) return;
 
     widget.authProvider.logout();
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('You’ve logged out.')),
-    );
+    ScaffoldMessenger.of(context)
+        .showSnackBar(const SnackBar(content: Text('You’ve logged out.')));
   }
 
   @override
@@ -273,7 +273,7 @@ class _LandingScreenState extends State<LandingScreen> {
     _scheduleSectionCheck();
 
     return Scaffold(
-      backgroundColor: AppColors.background,
+      backgroundColor: context.landing.background,
       body: Column(
         children: [
           LandingNavbar(
@@ -283,7 +283,6 @@ class _LandingScreenState extends State<LandingScreen> {
             onFeaturesPressed: _goFeatures,
             onHowItWorksPressed: _goHowItWorks,
             onLoginPressed: () => _openAuth(AuthDialogMode.login),
-            onGetStartedPressed: () => _openAuth(AuthDialogMode.register),
           ),
           Expanded(
             child: SizedBox.expand(
@@ -315,7 +314,7 @@ class _LandingScreenState extends State<LandingScreen> {
                         SizedBox(
                           key: _aboutKey,
                           width: double.infinity,
-                          child: const LandingAbout(),
+                          child: LandingAbout(onExplore: _goFeatures),
                         ),
                         SizedBox(
                           key: _featuresKey,
@@ -335,8 +334,7 @@ class _LandingScreenState extends State<LandingScreen> {
                           onAboutPressed: _goAbout,
                           onFeaturesPressed: _goFeatures,
                           onHowItWorksPressed: _goHowItWorks,
-                          onLoginPressed: () =>
-                              _openAuth(AuthDialogMode.login),
+                          onLoginPressed: () => _openAuth(AuthDialogMode.login),
                           onGetStartedPressed: () =>
                               _openAuth(AuthDialogMode.register),
                         ),
