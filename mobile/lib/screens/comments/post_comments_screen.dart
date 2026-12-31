@@ -1,14 +1,17 @@
+import '../../widgets/workspace_columns.dart';
+
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../app/account_shell.dart';
-import '../../constants/app_colors.dart';
+import '../../widgets/workspace_empty_state.dart';
 import '../../models/catch_listing.dart';
 import '../../models/post_comment.dart';
 import '../../providers/auth_provider.dart';
 import '../../providers/buyer_requests_provider.dart';
 import '../../providers/catches_provider.dart';
 import '../../widgets/fishcon_app_bar.dart';
+import '../../widgets/harbor_banner.dart';
 import '../../widgets/post_comments_section.dart';
 import '../marketplace/catch_details_screen.dart';
 
@@ -27,10 +30,7 @@ class PostCommentsScreen extends StatelessWidget {
   /// Allows the parent to provide its complete catch-details navigation.
   final ValueChanged<CatchListing>? onCatchSelected;
 
-  void _openAttachedCatch(
-    BuildContext context,
-    CatchListing listing,
-  ) {
+  void _openAttachedCatch(BuildContext context, CatchListing listing) {
     if (onCatchSelected != null) {
       onCatchSelected!(listing);
       return;
@@ -42,9 +42,7 @@ class PostCommentsScreen extends StatelessWidget {
           return CatchDetailsScreen(
             listingId: listing.id,
             resolveFisherman: (fishermanId) {
-              return detailsContext
-                  .read<AuthProvider>()
-                  .userById(fishermanId);
+              return detailsContext.read<AuthProvider>().userById(fishermanId);
             },
             onViewQuestions: (selectedListing) {
               Navigator.of(detailsContext).push<void>(
@@ -75,22 +73,18 @@ class PostCommentsScreen extends StatelessWidget {
 
     switch (postType) {
       case CommentPostType.catchListing:
-        final listing = context
-            .watch<CatchesProvider>()
-            .listingById(postId);
+        final listing = context.watch<CatchesProvider>().listingById(postId);
 
         postTitle = listing?.fishName;
         description = 'Public questions about this catch.';
         break;
 
       case CommentPostType.buyerRequest:
-        final request = context
-            .watch<BuyerRequestsProvider>()
-            .requestById(postId);
+        final request = context.watch<BuyerRequestsProvider>().requestById(
+          postId,
+        );
 
-        postTitle = request == null
-            ? null
-            : 'Looking for ${request.fishName}';
+        postTitle = request == null ? null : 'Looking for ${request.fishName}';
         description = 'Public responses to this buyer request.';
         break;
     }
@@ -111,38 +105,33 @@ class PostCommentsScreen extends StatelessWidget {
       body: SafeArea(
         child: Center(
           child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 600),
+            constraints: BoxConstraints(
+              maxWidth: WorkspaceColumns.desktop(context) ? 800 : 600,
+            ),
             child: postTitle == null
-                ? const Center(
-                    child: Padding(
-                      padding: EdgeInsets.all(24),
-                      child: Text(
-                        'This post is no longer available.',
-                        textAlign: TextAlign.center,
+                ? ListView(
+                    padding: const EdgeInsets.all(16),
+                    children: [
+                      WorkspaceEmptyState(
+                        title: 'Post unavailable',
+                        icon: Icons.comments_disabled_outlined,
+                        message: 'This post is no longer available.',
+                        action: 'Go back',
+                        onPressed: () => Navigator.of(context).maybePop(),
                       ),
-                    ),
+                    ],
                   )
                 : ListView(
                     keyboardDismissBehavior:
                         ScrollViewKeyboardDismissBehavior.onDrag,
                     padding: const EdgeInsets.all(20),
                     children: [
-                      Text(
-                        postTitle,
-                        style: const TextStyle(
-                          fontSize: 25,
-                          fontWeight: FontWeight.w700,
-                        ),
+                      HarborBanner(
+                        heading: postTitle,
+                        description: description,
+                        symbol: Icons.forum_outlined,
+                        actions: const [],
                       ),
-                      const SizedBox(height: 8),
-                      Text(
-                        description,
-                        style: const TextStyle(
-                          color: AppColors.textSecondary,
-                          height: 1.5,
-                        ),
-                      ),
-                      const SizedBox(height: 24),
                       PostCommentsSection(
                         key: ValueKey('${postType.name}:$postId'),
                         postType: postType,

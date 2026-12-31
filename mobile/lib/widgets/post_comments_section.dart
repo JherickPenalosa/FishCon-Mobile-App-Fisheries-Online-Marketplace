@@ -1,3 +1,5 @@
+import 'confirm_action.dart';
+
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -23,8 +25,7 @@ class PostCommentsSection extends StatefulWidget {
   final ValueChanged<CatchListing>? onCatchSelected;
 
   @override
-  State<PostCommentsSection> createState() =>
-      _PostCommentsSectionState();
+  State<PostCommentsSection> createState() => _PostCommentsSectionState();
 }
 
 class _PostCommentsSectionState extends State<PostCommentsSection> {
@@ -60,9 +61,7 @@ class _PostCommentsSectionState extends State<PostCommentsSection> {
   }
 
   String _number(double value) {
-    return value
-        .toStringAsFixed(2)
-        .replaceFirst(RegExp(r'\.?0+$'), '');
+    return value.toStringAsFixed(2).replaceFirst(RegExp(r'\.?0+$'), '');
   }
 
   String _dateLabel(DateTime value) {
@@ -181,30 +180,12 @@ class _PostCommentsSectionState extends State<PostCommentsSection> {
       return;
     }
 
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (dialogContext) {
-        return AlertDialog(
-          title: const Text('Delete this comment?'),
-          content: const Text(
-            'Existing replies will remain in the conversation.',
-          ),
-          actions: [
-            TextButton(
-              onPressed: () {
-                Navigator.of(dialogContext).pop(false);
-              },
-              child: const Text('Cancel'),
-            ),
-            TextButton(
-              onPressed: () {
-                Navigator.of(dialogContext).pop(true);
-              },
-              child: const Text('Delete'),
-            ),
-          ],
-        );
-      },
+    final confirmed = await confirmAction(
+      context,
+      title: 'Delete this comment?',
+      message: 'Existing replies will remain in the conversation.',
+      action: 'Delete',
+      icon: Icons.delete_outline,
     );
 
     if (!mounted || confirmed != true) {
@@ -218,14 +199,13 @@ class _PostCommentsSectionState extends State<PostCommentsSection> {
     }
 
     final error = context.read<CommentsProvider>().deleteComment(
-          author: author,
-          commentId: comment.id,
-        );
+      author: author,
+      commentId: comment.id,
+    );
 
     if (error != null) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(error)),
-      );
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(error)));
       return;
     }
 
@@ -278,17 +258,13 @@ class _PostCommentsSectionState extends State<PostCommentsSection> {
                   children: [
                     Text(
                       listing.fishName,
-                      style: const TextStyle(
-                        fontWeight: FontWeight.w600,
-                      ),
+                      style: const TextStyle(fontWeight: FontWeight.w600),
                     ),
                     const SizedBox(height: 5),
                     Text(
                       '₱${_number(listing.pricePerKg)}/kg · '
                       '${_number(listing.availableQuantityKg)} kg available',
-                      style: const TextStyle(
-                        color: AppColors.textSecondary,
-                      ),
+                      style: TextStyle(color: context.fishColors.textSecondary),
                     ),
                   ],
                 ),
@@ -311,18 +287,14 @@ class _PostCommentsSectionState extends State<PostCommentsSection> {
   }
 
   Widget _attachment(String catchId) {
-    final listing =
-        context.read<CatchesProvider>().listingById(catchId);
+    final listing = context.read<CatchesProvider>().listingById(catchId);
 
     if (listing == null) {
-      return const Padding(
+      return Padding(
         padding: EdgeInsets.only(top: 10),
         child: Text(
           'Attached catch is no longer available.',
-          style: TextStyle(
-            color: AppColors.textMuted,
-            fontSize: 13,
-          ),
+          style: TextStyle(color: context.fishColors.textMuted, fontSize: 13),
         ),
       );
     }
@@ -358,23 +330,20 @@ class _PostCommentsSectionState extends State<PostCommentsSection> {
         ? null
         : comments.commentById(comment.parentCommentId!);
 
-    final parentAuthor = parent == null
-        ? null
-        : auth.userById(parent.authorId);
+    final parentAuthor = parent == null ? null : auth.userById(parent.authorId);
 
     return Padding(
       key: ValueKey(comment.id),
       // All responses share one indentation level.
-      padding: EdgeInsets.only(
-        left: isReply ? 24 : 0,
-        bottom: 12,
-      ),
+      padding: EdgeInsets.only(left: isReply ? 24 : 0, bottom: 12),
       child: Container(
         padding: const EdgeInsets.all(14),
         decoration: BoxDecoration(
-          color: AppColors.surface,
+          color: isReply
+              ? context.fishColors.selectedBackground
+              : context.fishColors.surface,
           borderRadius: BorderRadius.circular(14),
-          border: Border.all(color: AppColors.border),
+          border: Border.all(color: context.fishColors.border),
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -382,12 +351,23 @@ class _PostCommentsSectionState extends State<PostCommentsSection> {
             Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
+                CircleAvatar(
+                  radius: 16,
+                  backgroundColor: context.fishColors.surfaceElevated,
+                  foregroundColor: context.fishColors.primary,
+                  child: Text(
+                    author?.initials ?? '?',
+                    style: const TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 10),
                 Expanded(
                   child: Text(
                     author?.fullName ?? 'Profile unavailable',
-                    style: const TextStyle(
-                      fontWeight: FontWeight.w600,
-                    ),
+                    style: const TextStyle(fontWeight: FontWeight.w600),
                   ),
                 ),
                 if (isOwner && !comment.isDeleted)
@@ -419,8 +399,8 @@ class _PostCommentsSectionState extends State<PostCommentsSection> {
               Text(
                 'Replying to ${parentAuthor?.fullName ?? 'a comment'}'
                 '${parent?.isDeleted == true ? ' · Deleted comment' : ''}',
-                style: const TextStyle(
-                  color: AppColors.primary,
+                style: TextStyle(
+                  color: context.fishColors.primary,
                   fontSize: 12,
                   height: 1.4,
                 ),
@@ -431,31 +411,31 @@ class _PostCommentsSectionState extends State<PostCommentsSection> {
               comment.displayText,
               style: TextStyle(
                 color: comment.isDeleted
-                    ? AppColors.textMuted
-                    : AppColors.textPrimary,
+                    ? context.fishColors.textMuted
+                    : context.fishColors.textPrimary,
                 fontStyle: comment.isDeleted
                     ? FontStyle.italic
                     : FontStyle.normal,
                 height: 1.5,
               ),
             ),
-            if (comment.hasAttachedCatch)
-              _attachment(comment.attachedCatchId!),
+            if (comment.hasAttachedCatch) _attachment(comment.attachedCatchId!),
             const SizedBox(height: 10),
             Text(
               '${_dateLabel(comment.createdAt)}'
               '${comment.isEdited ? ' · Edited' : ''}',
-              style: const TextStyle(
-                color: AppColors.textMuted,
+              style: TextStyle(
+                color: context.fishColors.textMuted,
                 fontSize: 12,
               ),
             ),
             if (!comment.isDeleted && acceptingComments)
               Align(
                 alignment: Alignment.centerLeft,
-                child: TextButton(
+                child: TextButton.icon(
                   onPressed: () => _startReply(comment),
-                  child: const Text('Reply'),
+                  icon: const Icon(Icons.reply_rounded, size: 18),
+                  label: const Text('Reply'),
                 ),
               ),
           ],
@@ -482,8 +462,7 @@ class _PostCommentsSectionState extends State<PostCommentsSection> {
     switch (widget.postType) {
       case CommentPostType.catchListing:
         final listing = catches.listingById(widget.postId);
-        acceptingComments =
-            listing != null && !listing.isUnavailable;
+        acceptingComments = listing != null && !listing.isUnavailable;
         break;
 
       case CommentPostType.buyerRequest:
@@ -515,38 +494,42 @@ class _PostCommentsSectionState extends State<PostCommentsSection> {
         ? null
         : catches.listingById(_attachedCatchId!);
 
-    final canAttach = user.isFisherman &&
-        widget.postType == CommentPostType.buyerRequest;
+    final canAttach =
+        user.isFisherman && widget.postType == CommentPostType.buyerRequest;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Text(
           'Comments and Replies ($count)',
-          style: const TextStyle(
-            fontSize: 19,
-            fontWeight: FontWeight.w600,
-          ),
+          style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w600),
         ),
         const SizedBox(height: 8),
-        const Text(
+        Text(
           'Comments are public. Ordering through a catch listing '
           'is required to request fish.',
           style: TextStyle(
-            color: AppColors.textSecondary,
+            color: context.fishColors.textSecondary,
             fontSize: 13,
             height: 1.5,
           ),
         ),
         const SizedBox(height: 20),
         if (roots.isEmpty)
-          const Padding(
-            padding: EdgeInsets.only(bottom: 20),
-            child: Text(
-              'No comments yet.',
-              style: TextStyle(
-                color: AppColors.textMuted,
-              ),
+          Container(
+            padding: const EdgeInsets.all(16),
+            margin: const EdgeInsets.only(bottom: 16),
+            decoration: BoxDecoration(
+              color: context.fishColors.surface,
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(color: context.fishColors.border),
+            ),
+            child: Row(
+              children: [
+                Icon(Icons.forum_outlined, color: context.fishColors.primary),
+                const SizedBox(width: 12),
+                const Expanded(child: Text('No comments yet.')),
+              ],
             ),
           ),
         for (final root in roots) ...[
@@ -564,10 +547,10 @@ class _PostCommentsSectionState extends State<PostCommentsSection> {
         ],
         const SizedBox(height: 8),
         if (!acceptingComments)
-          const Text(
+          Text(
             'This post is not accepting comments.',
             style: TextStyle(
-              color: AppColors.textSecondary,
+              color: context.fishColors.textSecondary,
               height: 1.5,
             ),
           )
@@ -586,9 +569,9 @@ class _PostCommentsSectionState extends State<PostCommentsSection> {
                           _editingId != null
                               ? 'Editing your comment'
                               : 'Replying to '
-                                  '${replyAuthor?.fullName ?? 'a comment'}',
-                          style: const TextStyle(
-                            color: AppColors.primary,
+                                    '${replyAuthor?.fullName ?? 'a comment'}',
+                          style: TextStyle(
+                            color: context.fishColors.primary,
                             fontWeight: FontWeight.w600,
                           ),
                         ),
@@ -640,8 +623,8 @@ class _PostCommentsSectionState extends State<PostCommentsSection> {
                           attached == null
                               ? 'Attached catch unavailable'
                               : 'Attached: ${attached.fishName}',
-                          style: const TextStyle(
-                            color: AppColors.textSecondary,
+                          style: TextStyle(
+                            color: context.fishColors.textSecondary,
                           ),
                         ),
                       ),
@@ -673,22 +656,26 @@ class _PostCommentsSectionState extends State<PostCommentsSection> {
                     liveRegion: true,
                     child: Text(
                       _error!,
-                      style: const TextStyle(
-                        color: AppColors.error,
+                      style: TextStyle(
+                        color: context.fishColors.error,
                         height: 1.5,
                       ),
                     ),
                   ),
                   const SizedBox(height: 12),
                 ],
-                ElevatedButton(
+                ElevatedButton.icon(
+                  icon: Icon(
+                    _editingId != null ? Icons.check : Icons.send_outlined,
+                    size: 18,
+                  ),
                   onPressed: _submit,
-                  child: Text(
+                  label: Text(
                     _editingId != null
                         ? 'Save Comment'
                         : _replyToId != null
-                            ? 'Send Reply'
-                            : 'Send Comment',
+                        ? 'Send Reply'
+                        : 'Send Comment',
                   ),
                 ),
               ],

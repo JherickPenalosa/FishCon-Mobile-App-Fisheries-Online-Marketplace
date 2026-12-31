@@ -12,9 +12,11 @@ class ChatScreen extends StatefulWidget {
   const ChatScreen({
     super.key,
     required this.conversationId,
+    this.embedded = false,
   });
 
   final String conversationId;
+  final bool embedded;
 
   @override
   State<ChatScreen> createState() => _ChatScreenState();
@@ -79,11 +81,10 @@ class _ChatScreenState extends State<ChatScreen> {
       final latest = provider.lastMessageFor(conversationId);
       final hasNewMessage = latest?.id != _lastMessageId;
 
-      final nearLatest = !_scrollController.hasClients ||
-          _scrollController.offset <= 80;
+      final nearLatest =
+          !_scrollController.hasClients || _scrollController.offset <= 80;
 
-      final shouldScroll =
-          _forceScroll || (hasNewMessage && nearLatest);
+      final shouldScroll = _forceScroll || (hasNewMessage && nearLatest);
 
       _lastMessageId = latest?.id;
       _forceScroll = false;
@@ -102,9 +103,9 @@ class _ChatScreenState extends State<ChatScreen> {
 
   void _sendMessage() {
     final error = context.read<MessagesProvider>().sendMessage(
-          conversationId: widget.conversationId,
-          text: _messageController.text,
-        );
+      conversationId: widget.conversationId,
+      text: _messageController.text,
+    );
 
     if (error != null) {
       setState(() {
@@ -127,23 +128,30 @@ class _ChatScreenState extends State<ChatScreen> {
     final isMine = message.isSentBy(accountId);
 
     return Align(
-      alignment: isMine
-          ? Alignment.centerRight
-          : Alignment.centerLeft,
-      child: FractionallySizedBox(
-        widthFactor: 0.85,
+      alignment: isMine ? Alignment.centerRight : Alignment.centerLeft,
+      child: ConstrainedBox(
+        constraints: BoxConstraints(
+          maxWidth: (MediaQuery.sizeOf(context).width * .78)
+              .clamp(0.0, 510.0)
+              .toDouble(),
+        ),
         child: Container(
           margin: const EdgeInsets.only(bottom: 12),
           padding: const EdgeInsets.all(14),
           decoration: BoxDecoration(
             color: isMine
-                ? AppColors.selectedBackground
-                : AppColors.surface,
-            borderRadius: BorderRadius.circular(16),
+                ? context.fishColors.selectedBackground
+                : context.fishColors.surface,
+            borderRadius: BorderRadius.only(
+              topLeft: const Radius.circular(18),
+              topRight: const Radius.circular(18),
+              bottomLeft: Radius.circular(isMine ? 18 : 4),
+              bottomRight: Radius.circular(isMine ? 4 : 18),
+            ),
             border: Border.all(
               color: isMine
-                  ? AppColors.primary
-                  : AppColors.border,
+                  ? context.fishColors.primary
+                  : context.fishColors.border,
             ),
           ),
           child: Column(
@@ -151,32 +159,35 @@ class _ChatScreenState extends State<ChatScreen> {
             children: [
               SelectableText(
                 message.text,
-                style: const TextStyle(
-                  color: AppColors.textPrimary,
+                style: TextStyle(
+                  color: context.fishColors.textPrimary,
                   fontSize: 15,
                   height: 1.5,
                 ),
               ),
               const SizedBox(height: 8),
-              Text(
-                _timestamp(message.createdAt),
-                style: const TextStyle(
-                  color: AppColors.textMuted,
-                  fontSize: 11,
-                ),
-              ),
-              if (isMine) ...[
-                const SizedBox(height: 4),
-                Text(
-                  message.isRead ? 'Read' : 'Sent',
-                  style: TextStyle(
-                    color: message.isRead
-                        ? AppColors.primary
-                        : AppColors.textMuted,
-                    fontSize: 11,
+              Wrap(
+                spacing: 6,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [
+                  Text(
+                    _timestamp(message.createdAt),
+                    style: TextStyle(
+                      color: context.fishColors.textSecondary,
+                      fontSize: 11,
+                    ),
                   ),
-                ),
-              ],
+                  if (isMine)
+                    Icon(
+                      message.isRead ? Icons.done_all : Icons.done,
+                      semanticLabel: message.isRead ? 'Read' : 'Sent',
+                      size: 16,
+                      color: message.isRead
+                          ? context.fishColors.primary
+                          : context.fishColors.textSecondary,
+                    ),
+                ],
+              ),
             ],
           ),
         ),
@@ -184,16 +195,12 @@ class _ChatScreenState extends State<ChatScreen> {
     );
   }
 
-  Widget _composer({
-    required bool canSend,
-  }) {
+  Widget _composer({required bool canSend}) {
     return Container(
       padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
-      decoration: const BoxDecoration(
-        color: AppColors.background,
-        border: Border(
-          top: BorderSide(color: AppColors.divider),
-        ),
+      decoration: BoxDecoration(
+        color: context.fishColors.surface,
+        border: Border(top: BorderSide(color: context.fishColors.divider)),
       ),
       child: Column(
         mainAxisSize: MainAxisSize.min,
@@ -204,8 +211,8 @@ class _ChatScreenState extends State<ChatScreen> {
               liveRegion: true,
               child: Text(
                 _error!,
-                style: const TextStyle(
-                  color: AppColors.error,
+                style: TextStyle(
+                  color: context.fishColors.error,
                   fontSize: 13,
                   height: 1.5,
                 ),
@@ -238,24 +245,31 @@ class _ChatScreenState extends State<ChatScreen> {
                 ),
               ),
               const SizedBox(width: 8),
-              IconButton(
+              IconButton.filled(
                 tooltip: 'Send message',
-                onPressed: canSend &&
-                        _messageController.text.trim().isNotEmpty
+                onPressed: canSend && _messageController.text.trim().isNotEmpty
                     ? _sendMessage
                     : null,
-                color: AppColors.primary,
-                disabledColor: AppColors.disabledForeground,
+                style: IconButton.styleFrom(
+                  backgroundColor: context.fishColors.primary,
+                  foregroundColor: context.fishColors.light
+                      ? Colors.white
+                      : const Color(0xff072337),
+                  disabledBackgroundColor:
+                      context.fishColors.selectedBackground,
+                  disabledForegroundColor:
+                      context.fishColors.disabledForeground,
+                ),
                 icon: const Icon(Icons.send_outlined),
               ),
             ],
           ),
           if (!canSend) ...[
             const SizedBox(height: 8),
-            const Text(
+            Text(
               'This account is no longer available for messaging.',
               style: TextStyle(
-                color: AppColors.textSecondary,
+                color: context.fishColors.textSecondary,
                 fontSize: 13,
               ),
             ),
@@ -275,13 +289,10 @@ class _ChatScreenState extends State<ChatScreen> {
     }
 
     final provider = context.watch<MessagesProvider>();
-    final conversation =
-        provider.conversationById(widget.conversationId);
+    final conversation = provider.conversationById(widget.conversationId);
 
     final otherId = conversation?.otherParticipantId(user.id);
-    final otherUser = otherId == null
-        ? null
-        : auth.userById(otherId);
+    final otherUser = otherId == null ? null : auth.userById(otherId);
 
     final appBar = FishConAppBar(
       title: otherUser?.fullName ?? 'Private Chat',
@@ -296,7 +307,7 @@ class _ChatScreenState extends State<ChatScreen> {
 
     if (conversation == null) {
       return Scaffold(
-        appBar: appBar,
+        appBar: widget.embedded ? null : appBar,
         body: const Center(
           child: Padding(
             padding: EdgeInsets.all(24),
@@ -319,7 +330,7 @@ class _ChatScreenState extends State<ChatScreen> {
     }
 
     return Scaffold(
-      appBar: appBar,
+      appBar: widget.embedded ? null : appBar,
       body: SafeArea(
         child: Center(
           child: ConstrainedBox(
@@ -332,36 +343,72 @@ class _ChatScreenState extends State<ChatScreen> {
                     horizontal: 20,
                     vertical: 12,
                   ),
-                  decoration: const BoxDecoration(
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      colors: [
+                        context.fishColors.selectedBackground,
+                        context.fishColors.surface,
+                      ],
+                    ),
                     border: Border(
-                      bottom: BorderSide(
-                        color: AppColors.divider,
-                      ),
+                      bottom: BorderSide(color: context.fishColors.divider),
                     ),
                   ),
-                  child: Text(
-                    otherUser == null
-                        ? 'Private conversation'
-                        : '${otherUser.role.label} · '
-                            '${otherUser.locationLabel}',
-                    style: const TextStyle(
-                      color: AppColors.textSecondary,
-                      fontSize: 13,
-                      height: 1.5,
-                    ),
+                  child: Row(
+                    children: [
+                      CircleAvatar(
+                        radius: 18,
+                        backgroundColor: context.fishColors.surface,
+                        foregroundColor: context.fishColors.primary,
+                        child: Text(
+                          otherUser?.initials ?? '?',
+                          style: const TextStyle(
+                            fontSize: 14,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            if (widget.embedded)
+                              Text(
+                                otherUser?.fullName ?? 'Private chat',
+                                style: const TextStyle(
+                                  fontSize: 19,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                            Text(
+                              otherUser == null
+                                  ? 'Private conversation'
+                                  : '${otherUser.role.label} · '
+                                        '${otherUser.locationLabel}',
+                              style: TextStyle(
+                                color: context.fishColors.textSecondary,
+                                fontSize: 13,
+                                height: 1.5,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
                   ),
                 ),
                 Expanded(
                   child: messages.isEmpty
-                      ? const Center(
-                          child: Padding(
+                      ? Center(
+                          child: SingleChildScrollView(
                             padding: EdgeInsets.all(24),
                             child: Text(
                               'No messages yet.\n'
                               'Start the conversation below.',
                               textAlign: TextAlign.center,
                               style: TextStyle(
-                                color: AppColors.textSecondary,
+                                color: context.fishColors.textSecondary,
                                 height: 1.6,
                               ),
                             ),
@@ -388,9 +435,7 @@ class _ChatScreenState extends State<ChatScreen> {
                           },
                         ),
                 ),
-                _composer(
-                  canSend: otherUser != null,
-                ),
+                _composer(canSend: otherUser != null),
               ],
             ),
           ),
