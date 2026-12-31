@@ -55,20 +55,91 @@ class _CatchPhotoState extends State<CatchPhoto> {
     return XFile(path).readAsBytes();
   }
 
-  Widget _placeholder() {
+  int _attempt = 0;
+  Widget _frame(
+    BuildContext context,
+    Widget child,
+    int? frame,
+    bool synchronous,
+  ) {
+    if (synchronous || frame != null) return child;
+    return _placeholder(loading: true);
+  }
+
+  Widget _placeholder({bool loading = false}) {
+    final c = context.fishColors;
+    final retry = !loading && widget.path.trim().isNotEmpty;
     return Semantics(
-      label: 'Catch photo unavailable',
-      image: true,
-      child: const ColoredBox(
-        color: AppColors.surfaceElevated,
-        child: Center(
-          child: ExcludeSemantics(
-            child: Icon(
-              Icons.set_meal_outlined,
-              size: 36,
-              color: AppColors.textMuted,
-            ),
-          ),
+      label: loading
+          ? 'Loading ${widget.semanticLabel}'
+          : '${widget.semanticLabel} unavailable',
+      liveRegion: true,
+      child: ColoredBox(
+        color: c.surfaceElevated,
+        child: LayoutBuilder(
+          builder: (context, bounds) {
+            final wide = bounds.maxWidth >= 240 && bounds.maxHeight >= 115;
+            if (loading) {
+              return Stack(
+                alignment: Alignment.center,
+                children: [
+                  if (wide)
+                    FractionallySizedBox(
+                      widthFactor: .7,
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          for (final fraction in [0.57, 1.0, .78])
+                            FractionallySizedBox(
+                              widthFactor: fraction,
+                              child: Container(
+                                height: 12,
+                                margin: const EdgeInsets.only(bottom: 10),
+                                decoration: BoxDecoration(
+                                  color: c.border,
+                                  borderRadius: BorderRadius.circular(6),
+                                ),
+                              ),
+                            ),
+                        ],
+                      ),
+                    ),
+                  if (!wide) Icon(Icons.image_outlined, color: c.textMuted),
+                  if (wide)
+                    Positioned(
+                      bottom: 8,
+                      child: Text(
+                        'Loading image...',
+                        style: TextStyle(fontSize: 12, color: c.textMuted),
+                      ),
+                    ),
+                ],
+              );
+            }
+            if (!retry) {
+              return Center(
+                child: Icon(Icons.set_meal_outlined, color: c.textMuted),
+              );
+            }
+            void reload() => setState(() {
+              _attempt++;
+              _preparePhoto();
+            });
+            return Center(
+              child: wide
+                  ? TextButton.icon(
+                      onPressed: reload,
+                      icon: const Icon(Icons.refresh),
+                      label: const Text('Image unavailable. Retry'),
+                    )
+                  : IconButton(
+                      tooltip: 'Retry image',
+                      onPressed: reload,
+                      icon: const Icon(Icons.refresh),
+                    ),
+            );
+          },
         ),
       ),
     );
@@ -86,6 +157,8 @@ class _CatchPhotoState extends State<CatchPhoto> {
         width: double.infinity,
         height: double.infinity,
         fit: widget.fit,
+        key: ValueKey(_attempt),
+        frameBuilder: _frame,
         semanticLabel: widget.semanticLabel,
         errorBuilder: (_, error, stackTrace) {
           return _placeholder();
@@ -97,18 +170,7 @@ class _CatchPhotoState extends State<CatchPhoto> {
       future: _photoBytes,
       builder: (context, snapshot) {
         if (snapshot.connectionState != ConnectionState.done) {
-          return const ColoredBox(
-            color: AppColors.surfaceElevated,
-            child: Center(
-              child: SizedBox(
-                width: 24,
-                height: 24,
-                child: CircularProgressIndicator(
-                  strokeWidth: 2,
-                ),
-              ),
-            ),
-          );
+          return _placeholder(loading: true);
         }
 
         final bytes = snapshot.data;
@@ -123,6 +185,8 @@ class _CatchPhotoState extends State<CatchPhoto> {
           height: double.infinity,
           fit: widget.fit,
           gaplessPlayback: true,
+          key: ValueKey(_attempt),
+          frameBuilder: _frame,
           semanticLabel: widget.semanticLabel,
           errorBuilder: (_, error, stackTrace) {
             return _placeholder();

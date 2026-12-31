@@ -1,3 +1,6 @@
+import 'action_surface.dart';
+import 'workspace_columns.dart';
+
 import 'package:flutter/material.dart';
 
 import '../constants/app_colors.dart';
@@ -19,13 +22,10 @@ class CatchCard extends StatelessWidget {
   final bool isOwnCatch;
 
   /// Optional override for custom image rendering.
-  final Widget Function(BuildContext context, String path)?
-      photoBuilder;
+  final Widget Function(BuildContext context, String path)? photoBuilder;
 
   String _formatNumber(double value) {
-    return value
-        .toStringAsFixed(2)
-        .replaceFirst(RegExp(r'\.?0+$'), '');
+    return value.toStringAsFixed(2).replaceFirst(RegExp(r'\.?0+$'), '');
   }
 
   Color get _statusColor {
@@ -52,55 +52,163 @@ class CatchCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final light = Theme.of(context).brightness == Brightness.light;
     final location = listing.locationLabel;
-
-    return Material(
-      color: AppColors.surface,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(16),
-        side: const BorderSide(
-          color: AppColors.border,
+    final desktop = WorkspaceColumns.desktop(context);
+    final colors = context.fishColors;
+    Widget detail(IconData icon, String value) => Row(
+      children: [
+        Icon(icon, size: 16, color: colors.textMuted),
+        const SizedBox(width: 7),
+        Expanded(
+          child: Text(
+            value,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(fontSize: 13, color: colors.textSecondary),
+          ),
         ),
-      ),
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: onTap,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            AspectRatio(
-              aspectRatio: 4 / 3,
-              child: Stack(
-                fit: StackFit.expand,
-                children: [
-                  _photo(context),
-                  if (isOwnCatch)
-                    Positioned(
-                      top: 8,
-                      left: 8,
-                      child: Container(
+      ],
+    );
+
+    return ActionSurface(
+      radius: 16,
+      onTap: onTap,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          AspectRatio(
+            aspectRatio: MediaQuery.sizeOf(context).width >= 900 ? 1.85 : 4 / 3,
+            child: Stack(
+              fit: StackFit.expand,
+              children: [
+                _photo(context),
+                if (listing.availability != CatchAvailability.available)
+                  Positioned(
+                    bottom: 10,
+                    left: 10,
+                    child: DecoratedBox(
+                      decoration: BoxDecoration(
+                        color: const Color(0xe6092033),
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                      child: Padding(
                         padding: const EdgeInsets.symmetric(
-                          horizontal: 8,
-                          vertical: 5,
+                          horizontal: 10,
+                          vertical: 6,
                         ),
-                        decoration: BoxDecoration(
-                          color: AppColors.headerEnd,
-                          borderRadius: BorderRadius.circular(8),
-                        ),
-                        child: const Text(
-                          'Your catch',
-                          style: TextStyle(
-                            color: AppColors.primary,
-                            fontSize: 11,
+                        child: Text(
+                          listing.availability.label,
+                          style: const TextStyle(
+                            color: Colors.white,
                             fontWeight: FontWeight.w600,
                           ),
                         ),
                       ),
                     ),
+                  ),
+                if (isOwnCatch)
+                  Positioned(
+                    top: 8,
+                    left: 8,
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 5,
+                      ),
+                      decoration: BoxDecoration(
+                        color: AppColors.headerEnd,
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                      child: const Text(
+                        'Your catch',
+                        style: TextStyle(
+                          color: AppColors.primary,
+                          fontSize: 11,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+          if (desktop)
+            Padding(
+              padding: const EdgeInsets.all(16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Wrap(
+                    alignment: WrapAlignment.spaceBetween,
+                    spacing: 8,
+                    runSpacing: 4,
+                    children: [
+                      Text(
+                        listing.fishName,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          fontWeight: FontWeight.w700,
+                          fontSize: 19,
+                        ),
+                      ),
+                      Text(
+                        '\u20b1${_formatNumber(listing.pricePerKg)}/kg',
+                        style: TextStyle(
+                          color: colors.primary,
+                          fontWeight: FontWeight.bold,
+                          fontSize: 17,
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 12),
+                  detail(
+                    Icons.location_on_outlined,
+                    location.isEmpty ? listing.pickupLocation : location,
+                  ),
+                  const SizedBox(height: 7),
+                  detail(
+                    Icons.schedule,
+                    '${listing.arrivalStatus.label}  /  ${MaterialLocalizations.of(context).formatShortDate(listing.arrivalAt.toLocal())}',
+                  ),
+                  Divider(height: 24, color: colors.divider),
+                  Row(
+                    children: [
+                      Icon(
+                        Icons.circle,
+                        size: 9,
+                        color: listing.canOrder
+                            ? colors.success
+                            : colors.textMuted,
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          listing.canOrder
+                              ? '${_formatNumber(listing.availableQuantityKg)} kg available'
+                              : listing.availability.label,
+                          style: TextStyle(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w600,
+                            color: listing.canOrder
+                                ? colors.success
+                                : colors.textMuted,
+                          ),
+                        ),
+                      ),
+                      Icon(
+                        Icons.arrow_forward_rounded,
+                        size: 18,
+                        color: colors.primary,
+                      ),
+                    ],
+                  ),
                 ],
               ),
-            ),
+            )
+          else
             Padding(
               padding: const EdgeInsets.all(12),
               child: Column(
@@ -120,8 +228,10 @@ class CatchCard extends StatelessWidget {
                     '₱${_formatNumber(listing.pricePerKg)}/kg',
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      color: AppColors.primary,
+                    style: TextStyle(
+                      color: light
+                          ? const Color(0xff006a91)
+                          : AppColors.primary,
                       fontSize: 16,
                       fontWeight: FontWeight.w700,
                     ),
@@ -132,20 +242,22 @@ class CatchCard extends StatelessWidget {
                     'kg available',
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      color: AppColors.textSecondary,
+                    style: TextStyle(
+                      color: light
+                          ? Colors.blueGrey.shade800
+                          : AppColors.textSecondary,
                       fontSize: 12,
                     ),
                   ),
                   const SizedBox(height: 6),
                   Text(
-                    location.isEmpty
-                        ? listing.pickupLocation
-                        : location,
+                    location.isEmpty ? listing.pickupLocation : location,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      color: AppColors.textSecondary,
+                    style: TextStyle(
+                      color: light
+                          ? Colors.blueGrey.shade800
+                          : AppColors.textSecondary,
                       fontSize: 12,
                     ),
                   ),
@@ -153,7 +265,9 @@ class CatchCard extends StatelessWidget {
                   Text(
                     listing.availability.label,
                     style: TextStyle(
-                      color: _statusColor,
+                      color: light
+                          ? Color.lerp(_statusColor, Colors.black, .55)
+                          : _statusColor,
                       fontSize: 12,
                       fontWeight: FontWeight.w600,
                     ),
@@ -161,16 +275,17 @@ class CatchCard extends StatelessWidget {
                   const SizedBox(height: 4),
                   Text(
                     listing.arrivalStatus.label,
-                    style: const TextStyle(
-                      color: AppColors.textMuted,
+                    style: TextStyle(
+                      color: light
+                          ? Colors.blueGrey.shade700
+                          : AppColors.textMuted,
                       fontSize: 12,
                     ),
                   ),
                 ],
               ),
             ),
-          ],
-        ),
+        ],
       ),
     );
   }
