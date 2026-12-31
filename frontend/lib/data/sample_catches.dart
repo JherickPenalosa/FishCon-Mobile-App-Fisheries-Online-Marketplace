@@ -1,3 +1,4 @@
+import 'package:mobile/data/sample_users.dart' as shared;
 import '../models/catch_listing.dart';
 
 /// Default listings for the frontend demonstration.
@@ -8,7 +9,7 @@ class SampleCatches {
   const SampleCatches._();
 
   /// Reuse this ID when creating the corresponding demo fisherman account.
-  static const demoFishermanId = 'demo_fisherman_juan';
+  static const demoFishermanId = shared.SampleUsers.fishermanId;
   static const demoFishermanName = 'Juan S. Dela Cruz';
 
   static const _city = 'Cabadbaran City';

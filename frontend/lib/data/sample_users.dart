@@ -1,5 +1,6 @@
+import 'package:mobile/data/sample_users.dart' as shared;
+
 import '../models/app_user.dart';
-import 'sample_catches.dart';
 
 /// Sample accounts for the in-memory FishCon web prototype.
 ///
@@ -7,7 +8,7 @@ import 'sample_catches.dart';
 class SampleUsers {
   const SampleUsers._();
 
-  static const demoBuyerId = 'demo_buyer_maria';
+  static const demoBuyerId = shared.SampleUsers.buyerId;
   static const demoPassword = 'FishCon123';
 
   /// Creates a fresh list when the authentication provider is initialized.
@@ -17,7 +18,7 @@ class SampleUsers {
   static List<AppUser> createWorkingCopy() {
     return [
       AppUser(
-        id: SampleCatches.demoFishermanId,
+        id: shared.SampleUsers.fishermanId,
         role: UserRole.fisherman,
         firstName: 'Juan',
         middleName: 'Santos',
